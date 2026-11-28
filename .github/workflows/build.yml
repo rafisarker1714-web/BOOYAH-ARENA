@@ -220,6 +220,12 @@ jobs:
                   swipe = new SwipeRefreshLayout(this);
                   webView = new WebView(this);
 
+                  swipe.setDistanceToTriggerSync(350);
+
+                  swipe.setOnChildScrollUpCallback((parent, child) ->
+                      webView.getScrollY() > 0
+                  );
+
                   swipe.addView(webView);
                   setContentView(swipe);
 
