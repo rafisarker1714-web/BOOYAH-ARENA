@@ -33,6 +33,9 @@ jobs:
         with:
           gradle-version: '8.6'
 
+      - name: Install Pillow
+        run: pip install Pillow
+
       - name: Create Android project
         run: |
           mkdir -p app/src/main/assets
