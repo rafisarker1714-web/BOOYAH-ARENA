@@ -69,9 +69,29 @@ window.requestPushPermission = async function() {
 <script>
 (function () {
     var ua = navigator.userAgent || '';
-    var isApp = location.protocol === 'file:' || /;\s*wv\)/.test(ua) || /Sketchware/i.test(ua);
+    var isApp = location.protocol === 'file:' || /;\s*wv\)/.test(ua) || /Sketchware/i.test(ua) || !!window.Capacitor || !!window.cordova || /^(capacitor|ionic):$/.test(location.protocol) || (/Android/i.test(ua) && location.hostname === 'localhost');
     window.IS_APP = isApp;
     if (isApp) document.documentElement.classList.add('is-app');
+
+    // Refresh / reload dile splash screen dekhabe na, jei page e chilen oi page ei thakbe.
+    // (App prothom bar khulle splash dekhabe)
+    var skip = false;
+    try {
+        var nv = performance.getEntriesByType('navigation')[0];
+        var wasReload = !!(nv && nv.type === 'reload');
+        var started = sessionStorage.getItem('ba_started') === '1';
+        var last = +(localStorage.getItem('ba_last') || 0);
+        var recent = last > 0 && (Date.now() - last) < 6000;
+        skip = wasReload || started || recent;
+        sessionStorage.setItem('ba_started', '1');
+    } catch (e) {}
+    // heartbeat: refresh/reload hole bujhte pari je app cholchhilo (splash dekhabe na)
+    var beat = function () { try { localStorage.setItem('ba_last', String(Date.now())); } catch (e) {} };
+    beat(); setInterval(beat, 2500);
+    window.addEventListener('pagehide', beat);
+    document.addEventListener('visibilitychange', beat);
+    window.SKIP_SPLASH = skip;
+    if (skip) document.documentElement.classList.add('no-splash');
 
     window.AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%2390CAF9'/%3E%3Ccircle cx='50' cy='38' r='18' fill='white'/%3E%3Cpath d='M14 100c0-22 16-36 36-36s36 14 36 36z' fill='white'/%3E%3C/svg%3E";
     window.PROFILE_IMG = "https://i.ibb.co/hRjjcFgC/5n.png";
@@ -87,15 +107,30 @@ window.requestPushPermission = async function() {
     setTimeout(function () {
         var s = document.getElementById('app-splash');
         if (s) { s.style.opacity = '0'; setTimeout(function () { s.style.display = 'none'; }, 500); }
-    }, 2500);
+    }, skip ? 0 : 2500);
 })();
 </script>
 
 <style>
-:root{--primary:#3F51B5;--primary-light:#E8EAF6;--secondary:#ff9800;--success:#43A047;--danger:#D32F2F;--bg-color:#f5f6fa;--wallet-gradient:linear-gradient(135deg,#2b1055,#7597de);--bkash-color:#E2136E;--rocket-color:#8C3494;--nagad-color:#F7941D;--bkash-dark:#b00e56;--rocket-dark:#6a2670;--nagad-dark:#c97612;--auth-bg-dark:#101010;--bar-h:0px;}
-html:not(.is-app):not(.bar-closed){--bar-h:52px;}
+:root{--primary:#3F51B5;--primary-light:#E8EAF6;--secondary:#ff9800;--success:#43A047;--danger:#D32F2F;--bg-color:#f5f6fa;--wallet-gradient:linear-gradient(135deg,#2b1055,#7597de);--bkash-color:#E2136E;--rocket-color:#8C3494;--nagad-color:#F7941D;--bkash-dark:#b00e56;--rocket-dark:#6a2670;--nagad-dark:#c97612;--auth-bg-dark:#101010;--tb-h:56px;--dl-h:0px;--bar-h:calc(var(--dl-h) + var(--tb-h));}
+html:not(.is-app):not(.bar-closed){--dl-h:52px;}
+html.no-bar{--tb-h:0px;}
+html.no-splash #app-splash{display:none!important;}
 #apk-download-bar{display:none;}
 html:not(.is-app):not(.bar-closed) #apk-download-bar{display:flex;}
+
+/* APP TOP TOOLBAR (shudhu APK te dekhabe: logo + app name + bell + wallet) */
+#app-top-header{display:flex;position:fixed;top:var(--dl-h);left:0;width:100%;height:56px;background:#fff;color:#111;align-items:center;justify-content:space-between;padding:0 10px;gap:8px;z-index:99997;box-shadow:0 1px 6px rgba(0,0,0,.12);}
+html.no-bar #app-top-header{display:none;}
+.hdr-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;}
+.hdr-left img{width:34px;height:34px;object-fit:contain;border-radius:8px;flex-shrink:0;}
+.hdr-left span{font-size:clamp(14px,4.4vw,19px);font-weight:900;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+#hdr-right{display:none;align-items:center;gap:6px;flex-shrink:0;}
+.hdr-bell{position:relative;width:30px;height:34px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#111;cursor:pointer;}
+#hdr-dot{display:none;position:absolute;top:3px;right:4px;width:10px;height:10px;background:#e53935;border:2px solid #fff;border-radius:50%;}
+.hdr-wallet{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:2px solid #e53935;background:#fdecec;color:#c62828;border-radius:20px;font-size:clamp(13px,3.8vw,16px);font-weight:900;cursor:pointer;white-space:nowrap;}
+.hdr-wallet i{font-size:14px;}
+
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Lato','Hind Siliguri',sans-serif;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-drag:none;}
 img{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important;pointer-events:none!important;}
 input,textarea,select{user-select:text;}
@@ -136,10 +171,11 @@ body.sub-page .fab-telegram{display:none;}
 /* AUTH */
 #auth-view{position:fixed;top:var(--bar-h);left:0;right:0;bottom:0;background-color:var(--auth-bg-dark);z-index:5000;display:none;flex-direction:column;overflow-y:auto;}
 #auth-view.active{display:flex;}
-.auth-top-section{height:35vh;min-height:150px;width:100%;background-color:var(--auth-bg-dark);display:flex;flex-direction:column;justify-content:center;align-items:center;color:white;padding:20px;text-align:center;}
+.auth-top-section{height:35vh;min-height:150px;width:100%;background-color:var(--auth-bg-dark);display:flex;flex-direction:column;justify-content:center;align-items:center;color:white;padding:20px;text-align:center;flex-shrink:0;}
+html.is-app .auth-top-section{height:24vh;min-height:130px;}
 .auth-title-large{font-size:28px;font-weight:800;margin-bottom:5px;}
 .auth-subtitle{font-size:14px;color:#aaa;font-weight:400;}
-.auth-bottom-card{background-color:white;min-height:65vh;width:100%;border-top-left-radius:30px;border-top-right-radius:30px;padding:30px 25px;display:flex;flex-direction:column;position:relative;}
+.auth-bottom-card{background-color:white;min-height:65vh;width:100%;border-top-left-radius:30px;border-top-right-radius:30px;padding:30px 25px;display:flex;flex-direction:column;position:relative;flex:1 0 auto;}
 .auth-card-title{font-size:24px;font-weight:800;text-align:center;color:#444;margin-bottom:25px;}
 .auth-input-group{margin-bottom:15px;position:relative;}
 .auth-input-field{width:100%;padding:15px;border:1px solid #ddd;border-radius:8px;font-size:14px;outline:none;color:#333;}
@@ -164,9 +200,9 @@ body.sub-page .fab-telegram{display:none;}
 /* HOME */
 .home-content-wrapper{padding:15px;}
 .hero-banner{overflow:hidden;background:#fff;position:relative;}
-.slider-container{width:100%;padding-bottom:56.25%;position:relative;overflow:hidden;background:#eee;}
+.slider-container{width:100%;padding-bottom:56.25%;position:relative;overflow:hidden;background:#0d0e15;}
 .slider-wrapper{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;transition:transform .5s ease-in-out;}
-.slide{min-width:100%;height:100%;flex-shrink:0;cursor:pointer;}
+.slide{min-width:100%;height:100%;flex-shrink:0;cursor:pointer;background:#0d0e15;}
 .slide img{width:100%;height:100%;object-fit:cover;display:block;}
 .slider-dots{display:flex;justify-content:center;gap:6px;padding:10px 0;background:#fff;border-bottom:1px solid #eee;position:relative;z-index:10;}
 .dot{width:8px;height:8px;background:#ddd;border-radius:50%;transition:all .3s;}
@@ -414,6 +450,42 @@ body.sub-page .fab-telegram{display:none;}
 .rule-block-title{font-size:15px;font-weight:900;color:#1a1a1a;margin-bottom:10px;}
 .rule-block-content{font-size:14px;line-height:1.8;color:#333;}
 .rules-empty{text-align:center;padding:60px 20px;color:#999;font-weight:600;font-size:14px;}
+
+/* NOTIFICATIONS PAGE */
+#notifications-view{background:#f4f5f9;}
+.nf-head{display:flex;align-items:center;gap:18px;padding:18px 20px 10px;background:#fff;position:sticky;top:var(--bar-h);z-index:100;}
+.nf-back{width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#222;cursor:pointer;}
+.nf-title{flex:1;font-size:26px;font-weight:900;font-style:italic;color:#111;}
+.nf-readall{width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#9aa0a6;cursor:pointer;}
+.nf-seg{display:flex;margin:6px 20px 0;border:1.5px solid #6f6f7a;border-radius:30px;overflow:hidden;background:#fff;}
+.nf-seg div{flex:1;text-align:center;padding:16px 0;font-size:18px;font-weight:800;font-style:italic;color:#222;cursor:pointer;}
+.nf-seg div.active{background:#e8def8;}
+.nf-seg div+div{border-left:1.5px solid #6f6f7a;}
+.nf-wrap-top{background:#fff;padding-bottom:14px;box-shadow:0 2px 6px rgba(0,0,0,.08);}
+.nf-chips{display:flex;gap:10px;overflow-x:auto;padding:16px 20px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.nf-chips::-webkit-scrollbar{display:none;}
+.nf-chip{display:flex;align-items:center;gap:8px;flex-shrink:0;padding:12px 18px;border-radius:12px;background:#f3e8fb;border:1.5px solid #8a8a94;font-size:17px;font-weight:800;font-style:italic;color:#222;cursor:pointer;}
+.nf-chip.active{background:#e6dafa;border-color:#e6dafa;}
+.nf-chip i{font-size:16px;}
+.nf-chip i.c-ann{color:#ff9800;}
+.nf-chip i.c-wal{color:#43A047;}
+.nf-group{padding:18px 22px 8px;font-size:17px;font-weight:800;font-style:italic;color:#6b7280;}
+.nf-card{position:relative;display:flex;gap:16px;background:#fff;border:1.5px solid #e6e6ec;border-radius:22px;padding:18px;margin:0 16px 14px;cursor:pointer;}
+.nf-card.unread{border-color:#ffcc80;}
+.nf-card.unread::after{content:'';position:absolute;top:16px;right:14px;width:9px;height:9px;border-radius:50%;background:#e53935;}
+.nf-ico{width:56px;height:56px;min-width:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;}
+.nf-ico.ann{background:#ffeedd;color:#ff9800;}
+.nf-ico.wal{background:#e3f4e6;color:#43A047;}
+.nf-body{flex:1;min-width:0;}
+.nf-row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}
+.nf-t{font-size:19px;font-weight:900;font-style:italic;color:#1a1a1a;line-height:1.25;word-break:break-word;}
+.nf-time{font-size:15px;font-weight:800;font-style:italic;color:#8a8f98;white-space:nowrap;margin-right:14px;}
+.nf-msg{font-size:17px;font-weight:700;font-style:italic;color:#6b6f78;line-height:1.5;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;}
+.nf-card.open .nf-msg{-webkit-line-clamp:unset;overflow:visible;}
+.nf-cat{font-size:15px;font-weight:900;font-style:italic;letter-spacing:.5px;margin-top:8px;text-transform:uppercase;}
+.nf-cat.ann{color:#ff9800;}
+.nf-cat.wal{color:#43A047;}
+.nf-empty{text-align:center;padding:70px 20px;color:#9aa0a6;font-weight:700;font-size:16px;}
 </style>
 </head>
 
@@ -438,6 +510,18 @@ body.sub-page .fab-telegram{display:none;}
 </div>
 
 <div id="global-loader"><div class="spinner"></div></div>
+
+<!-- APP TOP TOOLBAR (shudhu APK te dekhabe) -->
+<div id="app-top-header">
+    <div class="hdr-left">
+        <img id="app-header-logo" src="https://i.ibb.co/yFrqnRqM/file-000000003f708211b17a880f7b3cd85a.png" alt="" onerror="this.style.display='none'">
+        <span id="app-header-name">BOOYAH ARENA</span>
+    </div>
+    <div id="hdr-right">
+        <div class="hdr-bell" onclick="window.navigateSub('notifications')"><i class="fas fa-bell"></i><span id="hdr-dot"></span></div>
+        <div class="hdr-wallet" onclick="window.navigateSub('wallet')"><i class="fas fa-wallet"></i><span>৳<span id="hdr-bal">0</span></span></div>
+    </div>
+</div>
 
 <div id="apk-download-bar" style="position:fixed;top:0;left:0;width:100%;height:52px;background:#12121c;color:white;align-items:center;justify-content:space-between;padding:0 12px;z-index:99998;box-shadow:0 3px 10px rgba(0,0,0,.5);border-bottom:2px solid #ff9800;">
     <div style="display:flex;align-items:center;gap:8px;">
@@ -746,6 +830,23 @@ body.sub-page .fab-telegram{display:none;}
         <div id="rules-tabs-container" style="display:flex;gap:10px;overflow-x:auto;padding:15px;background:#fff;border-bottom:1px solid #f0f0f0;-webkit-overflow-scrolling:touch;scrollbar-width:none;"></div>
         <div id="rules-content" style="padding:20px 20px 40px;background:white;min-height:60vh;"></div>
     </section>
+
+    <section id="notifications-view" class="app-section">
+        <div class="nf-wrap-top" style="position:sticky;top:var(--bar-h);z-index:100;">
+            <div class="nf-head" style="position:static;">
+                <div class="nf-back" onclick="window.goBack()"><i class="fas fa-arrow-left"></i></div>
+                <div class="nf-title">Notifications</div>
+                <div class="nf-readall" onclick="window.nfMarkAll()"><i class="fas fa-check-double"></i></div>
+            </div>
+            <div class="nf-seg"><div id="nf-seg-all" class="active" onclick="window.nfSetSeg('all')">All</div><div id="nf-seg-unread" onclick="window.nfSetSeg('unread')">Unread</div></div>
+            <div class="nf-chips" id="nf-chips">
+                <div class="nf-chip active" id="nf-chip-all" onclick="window.nfSetCat('all')"><i class="fas fa-check"></i> All</div>
+                <div class="nf-chip" id="nf-chip-ann" onclick="window.nfSetCat('ann')"><i class="fas fa-bullhorn c-ann"></i> Announcements</div>
+                <div class="nf-chip" id="nf-chip-wallet" onclick="window.nfSetCat('wallet')"><i class="fas fa-wallet c-wal"></i> Wallet</div>
+            </div>
+        </div>
+        <div id="nf-list" style="padding-top:6px;padding-bottom:30px;"></div>
+    </section>
 </main>
 
 <div class="tab-bar hidden" id="tab-bar-ref">
@@ -961,6 +1062,11 @@ function getCategoryImg(v) {
 }
 
 /* ===================== NAVIGATION ===================== */
+function saveState(st) {
+    const j = JSON.stringify(st);
+    try { sessionStorage.setItem('ba_state', j); } catch (e) {}
+    try { localStorage.setItem('ba_state', j); } catch (e) {}
+}
 function navigate(st, replace) {
     if (!st || !st.v) st = HOME;
     const same = JSON.stringify(history.state) === JSON.stringify(st);
@@ -968,7 +1074,7 @@ function navigate(st, replace) {
     try {
         if (replace || same) history.replaceState(st, '');
         else history.pushState(st, '');
-        sessionStorage.setItem('ba_state', JSON.stringify(st));
+        saveState(st);
     } catch (e) {}
 }
 
@@ -977,7 +1083,7 @@ window.addEventListener('popstate', e => {
     try { Swal.close(); } catch (x) {}
     const st = (e.state && e.state.v) ? e.state : HOME;
     renderState(st);
-    try { sessionStorage.setItem('ba_state', JSON.stringify(st)); } catch (x) {}
+    try { saveState(st); } catch (x) {}
 });
 
 window.goBack = function () {
@@ -994,12 +1100,15 @@ window.handleStepBack = function () {
 
 const SUB_MAP = {
     'wallet': 'wallet-view', 'add-money': 'add-money-view', 'withdraw': 'withdraw-view',
-    'history': 'history-view', 'refer': 'refer-view', 'edit-profile': 'edit-profile-view', 'developer': 'developer-view'
+    'history': 'history-view', 'refer': 'refer-view', 'edit-profile': 'edit-profile-view', 'developer': 'developer-view',
+    'notifications': 'notifications-view'
 };
 
 function renderState(st) {
     curState = st;
     closeModals();
+    // Notification page e nijer header ache, tai app toolbar hide
+    document.documentElement.classList.toggle('no-bar', st.v === 'sub' && st.n === 'notifications');
     if (mdLiveTimerInterval && st.v !== 'md') { clearInterval(mdLiveTimerInterval); mdLiveTimerInterval = null; }
     document.querySelectorAll('.app-section').forEach(e => e.classList.remove('active'));
     document.querySelectorAll('.tab-item').forEach(e => e.classList.remove('active'));
@@ -1024,6 +1133,7 @@ function renderState(st) {
             if (st.n === 'history') loadHistory();
             if (st.n === 'refer') loadRefer();
             if (st.n === 'edit-profile') fillEditProfile();
+            if (st.n === 'notifications') renderNotifications();
             break;
         }
         case 'cat':
@@ -1074,6 +1184,7 @@ document.addEventListener('click', e => {
         case 'prize': window.openPrizePool(k); break;
         case 'cat': window.openCategory(k); break;
         case 'banner': if (isUrl(el.dataset.link)) window.open(el.dataset.link, '_blank'); break;
+        case 'nf': window.nfOpen(k); break;
     }
 });
 
@@ -1091,8 +1202,8 @@ let slideIndex = 0, slideInterval = null, popupShown = false;
 onValue(ref(db, 'app_settings'), s => {
     const d = s.val();
     if (!d) return;
-    if (d.app_name) $('splash-app-name').textContent = d.app_name;
-    if (d.app_logo && isUrl(d.app_logo)) $('splash-logo').src = d.app_logo;
+    if (d.app_name) { $('splash-app-name').textContent = d.app_name; const hn = $('app-header-name'); if (hn) hn.textContent = d.app_name; }
+    if (d.app_logo && isUrl(d.app_logo)) { $('splash-logo').src = d.app_logo; const hl = $('app-header-logo'); if (hl) hl.src = d.app_logo; }
     if (d.notice) $('dynamic-notice').textContent = d.notice;
     if (d.bkash_number) $('bkash-num-display').textContent = d.bkash_number;
     if (d.nagad_number) $('nagad-num-display').textContent = d.nagad_number;
@@ -1123,6 +1234,10 @@ function buildBanners(list) {
         slide.className = 'slide';
         if (isUrl(b.link)) { slide.dataset.act = 'banner'; slide.dataset.link = b.link; }
         const img = document.createElement('img');
+        if (i === 0) img.onload = () => {
+            const r = img.naturalHeight / img.naturalWidth;
+            if (r) w.parentElement.style.paddingBottom = Math.min(Math.max(r * 100, 40), 80) + '%';
+        };
         img.src = b.img; img.onerror = () => { img.onerror = null; img.src = PLACEHOLDER; };
         slide.appendChild(img); w.appendChild(slide);
         const dot = document.createElement('div'); dot.className = 'dot' + (i === 0 ? ' active' : ''); dots.appendChild(dot);
@@ -1137,6 +1252,99 @@ function buildBanners(list) {
         }, 3000);
     }
 }
+
+/* ===================== NOTIFICATIONS PAGE ===================== */
+let nfItems = { app: {}, user: {}, tx: {} };
+let nfSeg = 'all', nfCat = 'all', nfRead = new Set(), nfList = [];
+
+function nfLoadRead(uid) {
+    try { nfRead = new Set(JSON.parse(localStorage.getItem('ba_nf_' + uid) || '[]')); } catch (e) { nfRead = new Set(); }
+}
+function nfSaveRead() {
+    if (!currentUser) return;
+    try { localStorage.setItem('ba_nf_' + currentUser.uid, JSON.stringify([...nfRead].slice(-400))); } catch (e) {}
+}
+function nfBuild() {
+    const out = [];
+    Object.entries(nfItems.app || {}).forEach(([k, n]) => {
+        if (!n) return;
+        out.push({ id: 'a_' + k, cat: 'ann', title: n.title || '', body: n.message || n.body || '', ts: num(n.ts || n.timestamp) });
+    });
+    Object.entries(nfItems.user || {}).forEach(([k, n]) => {
+        if (!n) return;
+        const w = /deposit|withdraw/i.test(n.type || '');
+        out.push({ id: 'u_' + k, cat: w ? 'wallet' : 'ann', title: n.title || 'Notification', body: n.message || '', ts: num(n.ts || n.timestamp) });
+    });
+    Object.entries(nfItems.tx || {}).forEach(([k, t]) => {
+        if (!t) return;
+        const type = String(t.type || ''), st = String(t.status || '');
+        if (!/^(Deposit|Withdraw|Win|Bonus)/i.test(type)) return;
+        if (!st || /pending/i.test(st) || /reject|cancel|fail/i.test(st)) return;
+        const dep = /Deposit|Win|Bonus/i.test(type);
+        const label = /Deposit/i.test(type) ? 'Deposit সফল' : /Withdraw/i.test(type) ? 'Withdraw সফল' : type;
+        out.push({
+            id: 't_' + k + '_' + st, cat: 'wallet', title: label,
+            body: '৳' + num(t.amount) + (dep ? ' আপনার ওয়ালেটে যোগ হয়েছে।' : ' আপনার নাম্বারে পাঠানো হয়েছে।'),
+            ts: num(t.ts)
+        });
+    });
+    return out.sort((a, b) => b.ts - a.ts).slice(0, 80);
+}
+function nfTimeAgo(ts) {
+    if (!ts) return '';
+    const s = Math.max(0, (Date.now() - ts) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.floor(s / 60) + ' min. ago';
+    if (s < 86400) return Math.floor(s / 3600) + ' hr. ago';
+    return Math.floor(s / 86400) + ' day ago';
+}
+function nfUpdateBadge() {
+    const dot = $('hdr-dot'); if (!dot) return;
+    nfList = nfBuild();
+    const unread = nfList.filter(n => !nfRead.has(n.id)).length;
+    dot.style.display = unread > 0 ? 'block' : 'none';
+}
+function nfRefresh() {
+    nfUpdateBadge();
+    if (curState && curState.v === 'sub' && curState.n === 'notifications') renderNotifications();
+}
+function renderNotifications() {
+    nfList = nfBuild();
+    $('nf-seg-all').classList.toggle('active', nfSeg === 'all');
+    $('nf-seg-unread').classList.toggle('active', nfSeg === 'unread');
+    ['all', 'ann', 'wallet'].forEach(c => { const el = $('nf-chip-' + c); if (el) el.classList.toggle('active', nfCat === c); });
+    let items = nfList.filter(n => (nfCat === 'all' || n.cat === (nfCat === 'wallet' ? 'wallet' : 'ann')) && (nfSeg === 'all' || !nfRead.has(n.id)));
+    const box = $('nf-list');
+    if (!items.length) { box.innerHTML = '<div class="nf-empty"><i class="far fa-bell" style="font-size:40px;display:block;margin-bottom:12px;"></i>কোনো নোটিফিকেশন নেই</div>'; return; }
+    const today = new Date().toDateString();
+    const card = n => {
+        const cls = n.cat === 'wallet' ? 'wal' : 'ann';
+        const icon = n.cat === 'wallet' ? 'fa-wallet' : 'fa-bullhorn';
+        const label = n.cat === 'wallet' ? 'Wallet' : 'Announcements';
+        return '<div class="nf-card' + (nfRead.has(n.id) ? '' : ' unread') + '" data-act="nf" data-key="' + esc(n.id) + '">' +
+            '<div class="nf-ico ' + cls + '"><i class="fas ' + icon + '"></i></div>' +
+            '<div class="nf-body"><div class="nf-row"><div class="nf-t">' + esc(n.title) + '</div><div class="nf-time">' + esc(nfTimeAgo(n.ts)) + '</div></div>' +
+            '<div class="nf-msg">' + nl(n.body) + '</div><div class="nf-cat ' + cls + '">' + label + '</div></div></div>';
+    };
+    const todayItems = items.filter(n => n.ts && new Date(n.ts).toDateString() === today);
+    const older = items.filter(n => !(n.ts && new Date(n.ts).toDateString() === today));
+    let h = '';
+    if (todayItems.length) h += '<div class="nf-group">Today</div>' + todayItems.map(card).join('');
+    if (older.length) h += '<div class="nf-group">Earlier</div>' + older.map(card).join('');
+    box.innerHTML = h;
+}
+window.nfSetSeg = s => { nfSeg = s; renderNotifications(); };
+window.nfSetCat = c => { nfCat = c; renderNotifications(); };
+window.nfOpen = id => {
+    nfRead.add(id); nfSaveRead(); nfUpdateBadge();
+    const el = document.querySelector('.nf-card[data-key="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+    if (el) { el.classList.remove('unread'); el.classList.toggle('open'); }
+    if (nfSeg === 'unread') setTimeout(renderNotifications, 600);
+};
+window.nfMarkAll = () => {
+    nfBuild().forEach(n => nfRead.add(n.id));
+    nfSaveRead(); nfUpdateBadge(); renderNotifications();
+};
 
 /* ===================== AUTH ===================== */
 let authChecking = '';
@@ -1187,6 +1395,7 @@ function setupSession(u) {
     $('profile-avatar').src = u.photoURL || AVATAR;
     $('auth-view').classList.remove('active');
     $('main-content').style.display = 'block';
+    const hr = $('hdr-right'); if (hr) hr.style.display = 'flex';
     loaded = { cat: false, match: false, part: false };
     matchesFirst = true; txFirst = true; prevRoom = {}; prevTx = {}; claimsDone = false; lbSynced = '';
     startListeners(u);
@@ -1197,9 +1406,9 @@ function setupSession(u) {
         if (fired) return; fired = true; clearInterval(iv);
         let st = history.state;
         if (!(st && st.v)) {
+            // Refresh / reload hole jei page e chilen sei page ei ferot jabe
             try {
-                const nav = performance.getEntriesByType('navigation')[0];
-                if (nav && nav.type === 'reload') st = JSON.parse(sessionStorage.getItem('ba_state'));
+                if (window.SKIP_SPLASH) st = JSON.parse(sessionStorage.getItem('ba_state') || localStorage.getItem('ba_state'));
             } catch (e) {}
         }
         toggleLoader(false);
@@ -1224,17 +1433,25 @@ function teardownSession() {
     if (historyUnsub) { historyUnsub(); historyUnsub = null; }
     currentUser = null; userData = {}; userJoinedMatches = []; allParticipants = {}; rawMatches = [];
     depositBal = winningBal = totalWinning = 0;
+    nfItems = { app: {}, user: {}, tx: {} }; nfRead = new Set(); nfList = [];
+    const hr = $('hdr-right'); if (hr) hr.style.display = 'none';
+    const hd = $('hdr-dot'); if (hd) hd.style.display = 'none';
+    const hb = $('hdr-bal'); if (hb) hb.textContent = '0';
+    document.documentElement.classList.remove('no-bar');
     closeModals(); try { Swal.close(); } catch (e) {}
     $('main-content').style.display = 'none';
     $('tab-bar-ref').classList.add('hidden');
     $('auth-view').classList.add('active');
-    try { history.replaceState(null, ''); sessionStorage.removeItem('ba_state'); } catch (e) {}
+    try { history.replaceState(null, ''); sessionStorage.removeItem('ba_state'); localStorage.removeItem('ba_state'); } catch (e) {}
     toggleAuthMode('login');
 }
 
 function startListeners(u) {
     const uid = u.uid;
     const errFn = name => err => { console.error(name, err); };
+
+    nfLoadRead(uid); nfItems = { app: {}, user: {}, tx: {} };
+    unsubs.push(onValue(ref(db, 'app_notifications'), s => { nfItems.app = s.val() || {}; nfRefresh(); }, errFn('nfapp')));
 
     unsubs.push(onValue(ref(db, 'banned/' + uid), s => { if (s.exists()) forceBan(s.val() && typeof s.val() === 'object' ? s.val() : {}); }, errFn('ban')));
 
@@ -1283,6 +1500,7 @@ function startListeners(u) {
         $('profile-bal-total').textContent = depositBal + winningBal;
         $('profile-bal-win').textContent = totalWinning;
         $('wallet-balance-display').textContent = depositBal + winningBal;
+        const hb = $('hdr-bal'); if (hb) hb.textContent = depositBal + winningBal;
         $('withdraw-available').textContent = winningBal;
         $('deposit-available-wallet').textContent = depositBal;
         $('withdraw-available-wallet').textContent = winningBal;
@@ -1295,6 +1513,7 @@ function startListeners(u) {
 
     unsubs.push(onValue(ref(db, 'user_notifications/' + uid), s => {
         const data = s.val();
+        nfItems.user = data || {}; nfRefresh();
         if (!data) return;
         Object.entries(data).forEach(([key, n]) => {
             if (n && !n.seen) {
@@ -1311,6 +1530,7 @@ function startListeners(u) {
 
     unsubs.push(onValue(ref(db, 'transactions/' + uid), s => {
         const d = s.val() || {};
+        nfItems.tx = d; nfRefresh();
         Object.entries(d).forEach(([k, t]) => {
             const st = String((t && t.status) || '');
             if (!txFirst && prevTx[k] === 'Pending' && st && st !== 'Pending' && !/reject|cancel|fail/i.test(st) && /Deposit|Withdraw/i.test(t.type || '')) {
@@ -1895,6 +2115,7 @@ window.prepJoin = function (key) {
     navigate({ v: 'join', key });
 };
 
+// Match type onujayi max player: Solo=1, Duo=2, Squad=4
 function slotsFor(type) {
     const t = String(type || '').toLowerCase();
     return t.includes('squad') ? 4 : t.includes('duo') ? 2 : 1;
@@ -1905,14 +2126,24 @@ function setupJoinPage(m) {
     $('join-page-win').textContent = num(m.total_prize);
     $('join-page-fee').textContent = num(m.entry);
     window.joinMode = 0;
-    document.querySelectorAll('.join-mode-btn').forEach(b => b.classList.remove('active'));
-    $('join-inputs-container').innerHTML = '<div style="text-align:center;color:#999;font-size:13px;font-weight:700;padding:10px;">উপরের Solo / Duo / Squad সিলেক্ট করুন</div>';
+    const maxMode = slotsFor(m.type);
+    // Solo match: sudhu Solo | Duo match: Solo + Duo | Squad match: Solo + Duo + Squad
+    document.querySelectorAll('.join-mode-btn').forEach(b => {
+        b.classList.remove('active');
+        b.style.display = (Number(b.dataset.mode) <= maxMode) ? '' : 'none';
+    });
+    if (maxMode === 1) {
+        window.setJoinMode(1);   // sudhu Solo thakle auto select
+    } else {
+        $('join-inputs-container').innerHTML = '<div style="text-align:center;color:#999;font-size:13px;font-weight:700;padding:10px;">উপরের ' + (maxMode === 2 ? 'Solo / Duo' : 'Solo / Duo / Squad') + ' সিলেক্ট করুন</div>';
+    }
 }
 
 window.setJoinMode = function (n) {
+    const mm = rawMatches.find(x => x.dbKey === joinMatchKey);
+    if (mm && n > slotsFor(mm.type)) return;   // match type er beshi mode allow na
     window.joinMode = n;
     document.querySelectorAll('.join-mode-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.mode) === n));
-    const mm = rawMatches.find(x => x.dbKey === joinMatchKey);
     if (mm) $('join-page-fee').textContent = num(mm.entry) * n;
     const ic = $('join-inputs-container');
     const old = [...ic.querySelectorAll('.p-name')].map(i => i.value);
@@ -1934,6 +2165,7 @@ window.confirmJoin = async function () {
     if (hasRoom(m)) return alertBox('info', 'Join Closed', 'রুম আইডি দেওয়া হয়ে গেছে, তাই জয়েন বন্ধ।');
     if (effStatus(m) !== 'Upcoming') return alertBox('info', 'ম্যাচ শুরু হয়ে গেছে', 'এই ম্যাচে আর জয়েন করা যাবে না।');
     if (!window.joinMode) return alertBox('warning', 'সিলেক্ট করুন', 'আগে Solo, Duo নাকি Squad সিলেক্ট করুন।');
+    if (window.joinMode > slotsFor(m.type)) return alertBox('warning', 'ভুল সিলেকশন', 'এই ম্যাচে এই মোড সিলেক্ট করা যাবে না।');
     const names = [...document.querySelectorAll('.p-name')].map(i => i.value.trim());
     if (names.length !== window.joinMode || names.some(n => !n)) return alertBox('warning', 'ফিল্ড পূরণ করুন', window.joinMode + ' জনের সবার গেম নাম লিখতে হবে।');
     if (new Set(names.map(n => n.toLowerCase())).size !== names.length) return alertBox('warning', 'একই নাম', 'প্রতিটি প্লেয়ারের নাম আলাদা হতে হবে।');
