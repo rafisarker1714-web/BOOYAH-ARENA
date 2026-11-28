@@ -38,6 +38,36 @@ jobs:
           mkdir -p app/src/main/assets
           mkdir -p app/src/main/java/com/booyaharena
           mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/mipmap-hdpi
+          mkdir -p app/src/main/res/mipmap-mdpi
+          mkdir -p app/src/main/res/mipmap-xhdpi
+          mkdir -p app/src/main/res/mipmap-xxhdpi
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+
+          if [ -f logo.png ]; then
+            python3 - <<'PY'
+          from PIL import Image
+
+          img = Image.open("logo.png").convert("RGBA")
+
+          sizes = {
+              "mdpi": 48,
+              "hdpi": 72,
+              "xhdpi": 96,
+              "xxhdpi": 144,
+              "xxxhdpi": 192
+          }
+
+          for density, size in sizes.items():
+              resized = img.resize((size, size), Image.Resampling.LANCZOS)
+              resized.save(f"app/src/main/res/mipmap-{density}/ic_launcher.png")
+
+          print("App logo created successfully!")
+          PY
+          else
+            echo "ERROR: logo.png not found!"
+            exit 1
+          fi
 
           cat > settings.gradle <<'EOF'
           pluginManagement {
@@ -114,6 +144,8 @@ jobs:
               <application
                   android:name=".App"
                   android:allowBackup="false"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
                   android:label="BOOYAH ARENA"
                   android:theme="@style/AppTheme">
 
