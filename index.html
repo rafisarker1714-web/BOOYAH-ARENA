@@ -1,0 +1,2169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BOOYAH ARENA</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&family=Hind+Siliguri:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@sweetalert2/theme-material-ui/material-ui.min.css" rel="stylesheet">
+
+<!-- ONESIGNAL PUSH SDK (website only; APK te native OneSignal use hoy) -->
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+        appId: "4d70dad6-1056-4d1d-91bf-7325756f89d1",
+        allowLocalhostAsSecureOrigin: true,
+        promptOptions: { slidedown: { prompts: [{
+            type: "push", autoPrompt: true,
+            text: { actionMessage: "ম্যাচের Room ID ও Password এবং গুরুত্বপূর্ণ আপডেট পেতে Notification চালু করুন।", acceptButton: "চালু করুন", cancelButton: "পরে" },
+            delay: { pageViews: 1, timeDelay: 5 }
+        }] } }
+    });
+    checkNotifPermission();
+    OneSignal.Notifications.addEventListener('permissionChange', function(permission) {
+        if (permission) { const o = document.getElementById('notif-lock-overlay'); if (o) o.style.display = 'none'; }
+    });
+});
+
+function checkNotifPermission() {
+    // WebView (APK) / iOS Safari te push nai: lock dekhabe na
+    if (!("Notification" in window) || !("PushManager" in window)) return;
+    const run = () => { if (Notification.permission !== "granted") showNotifLock(); };
+    if (document.body) run(); else document.addEventListener('DOMContentLoaded', run);
+}
+
+function showNotifLock() {
+    if (!document.body) return;
+    let overlay = document.getElementById('notif-lock-overlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'notif-lock-overlay';
+        overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:#0d0e15;z-index:99999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:25px;text-align:center;color:white;';
+        overlay.innerHTML = `
+            <div style="width:75px;height:75px;background:rgba(255,152,0,0.15);border:2px solid #ff9800;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:20px;font-size:32px;color:#ff9800;"><i class="fas fa-bell"></i></div>
+            <h2 style="font-size:20px;font-weight:900;margin-bottom:10px;">নোটিফিকেশন চালু করুন</h2>
+            <p style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:15px;max-width:300px;">ম্যাচের রুম আইডি ও পাসওয়ার্ড সবার আগে সরাসরি ফোনে পেতে নোটিফিকেশন অন করা বাধ্যতামূলক।</p>
+            <p id="notif-block-hint" style="display:none;font-size:12px;color:#ff9800;line-height:1.6;margin-bottom:15px;max-width:300px;">আপনি Notification Block করেছেন। ব্রাউজারের Site Settings থেকে Notification "Allow" করে পেজ রিলোড দিন।</p>
+            <button onclick="requestPushPermission()" style="background:#ff9800;color:#000;border:none;padding:14px 35px;border-radius:30px;font-size:15px;font-weight:900;cursor:pointer;box-shadow:0 4px 15px rgba(255,152,0,0.4);display:flex;align-items:center;gap:8px;"><i class="fas fa-check-circle"></i> Allow</button>`;
+        document.body.appendChild(overlay);
+    }
+    overlay.style.display = 'flex';
+    const h = document.getElementById('notif-block-hint');
+    if (h) h.style.display = (Notification.permission === 'denied') ? 'block' : 'none';
+}
+
+window.requestPushPermission = async function() {
+    if (Notification.permission === 'denied') { showNotifLock(); return; }
+    OneSignalDeferred.push(async function(OneSignal) {
+        await OneSignal.Notifications.requestPermission();
+        if (Notification.permission === "granted") { const o = document.getElementById('notif-lock-overlay'); if (o) o.style.display = 'none'; }
+        else showNotifLock();
+    });
+};
+</script>
+
+<!-- EARLY SCRIPT: APK/Browser detection, fallback images, splash safety -->
+<script>
+(function () {
+    var ua = navigator.userAgent || '';
+    var isApp = location.protocol === 'file:' || /;\s*wv\)/.test(ua) || /Sketchware/i.test(ua);
+    window.IS_APP = isApp;
+    if (isApp) document.documentElement.classList.add('is-app');
+
+    window.AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%2390CAF9'/%3E%3Ccircle cx='50' cy='38' r='18' fill='white'/%3E%3Cpath d='M14 100c0-22 16-36 36-36s36 14 36 36z' fill='white'/%3E%3C/svg%3E";
+    window.PROFILE_IMG = "https://i.ibb.co/hRjjcFgC/5n.png";
+    window.PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='110'%3E%3Crect width='160' height='110' fill='%23cfd8dc'/%3E%3Ctext x='80' y='60' font-size='16' text-anchor='middle' fill='%2390a4ae' font-family='sans-serif'%3ENo Image%3C/text%3E%3C/svg%3E";
+
+    window.imgFallback = function (el) {
+        var n = +(el.dataset.fb || 0);
+        el.dataset.fb = n + 1;
+        if (n === 0 && window.IS_APP) { el.src = 'default.png'; }
+        else { el.onerror = null; el.src = window.PLACEHOLDER; }
+    };
+
+    setTimeout(function () {
+        var s = document.getElementById('app-splash');
+        if (s) { s.style.opacity = '0'; setTimeout(function () { s.style.display = 'none'; }, 500); }
+    }, 2500);
+})();
+</script>
+
+<style>
+:root{--primary:#3F51B5;--primary-light:#E8EAF6;--secondary:#ff9800;--success:#43A047;--danger:#D32F2F;--bg-color:#f5f6fa;--wallet-gradient:linear-gradient(135deg,#2b1055,#7597de);--bkash-color:#E2136E;--rocket-color:#8C3494;--nagad-color:#F7941D;--bkash-dark:#b00e56;--rocket-dark:#6a2670;--nagad-dark:#c97612;--auth-bg-dark:#101010;--bar-h:0px;}
+html:not(.is-app):not(.bar-closed){--bar-h:52px;}
+#apk-download-bar{display:none;}
+html:not(.is-app):not(.bar-closed) #apk-download-bar{display:flex;}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Lato','Hind Siliguri',sans-serif;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-drag:none;}
+img{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important;pointer-events:none!important;}
+input,textarea,select{user-select:text;}
+body{background-color:var(--bg-color);padding-top:var(--bar-h);padding-bottom:90px;overflow-x:hidden;min-height:100vh;}
+body.sub-page{padding-bottom:0;}
+body.sub-page .fab-telegram{display:none;}
+
+/* SPLASH */
+#app-splash{position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(180deg,#101018 0%,#000000 100%);z-index:100000;display:flex;flex-direction:column;justify-content:center;align-items:center;color:white;transition:opacity .5s ease-out;overflow:hidden;}
+.splash-logo-wrapper{position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:20px;animation:logoFadeIn .8s ease-out;}
+.splash-ring{position:absolute;width:155px;height:155px;border-radius:50%;border:3px solid transparent;border-top-color:#888;border-right-color:#666;animation:ringSpin 1.5s linear infinite;z-index:1;}
+@keyframes ringSpin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+@keyframes logoFadeIn{0%{opacity:0;transform:scale(.4);}60%{opacity:1;transform:scale(1.05);}100%{opacity:1;transform:scale(1);}}
+.splash-logo-box{width:120px;height:120px;display:flex;align-items:center;justify-content:center;position:relative;z-index:2;}
+.splash-logo-box img{width:100%;height:100%;object-fit:contain;}
+.splash-app-name{font-size:24px;font-weight:400;letter-spacing:1px;margin-bottom:5px;text-align:center;z-index:2;}
+.splash-version{font-size:14px;color:#888;margin-bottom:100px;z-index:2;}
+.splash-bottom-area{position:absolute;bottom:50px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;z-index:2;}
+.splash-welcome{font-size:14px;font-weight:300;letter-spacing:1px;margin-bottom:10px;opacity:.8;}
+.splash-line{width:150px;height:3px;background:#4CAF50;border-radius:2px;margin-bottom:15px;animation:lineExpand 1.5s ease-in-out infinite alternate;}
+.splash-dots-container{display:flex;gap:5px;}
+.splash-dot{width:8px;height:8px;background:#555;border-radius:50%;animation:dotBounce 1.4s infinite ease-in-out both;}
+.splash-dot:nth-child(1){animation-delay:-.32s;}
+.splash-dot:nth-child(2){animation-delay:-.16s;}
+.particle{position:absolute;width:4px;height:4px;background:rgba(255,255,255,.5);border-radius:50%;animation:floatUp linear infinite;bottom:-10px;z-index:1;}
+@keyframes floatUp{0%{transform:translateY(0) scale(1);opacity:0;}20%{opacity:.8;}100%{transform:translateY(-100vh) scale(.5);opacity:0;}}
+@keyframes lineExpand{0%{width:50px;opacity:.5;}100%{width:150px;opacity:1;}}
+@keyframes dotBounce{0%,80%,100%{transform:scale(0);opacity:.3;}40%{transform:scale(1);opacity:1;background:#888;}}
+
+/* LOADER */
+#global-loader{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:99999;display:none;justify-content:center;align-items:center;}
+#global-loader.active{display:flex;}
+.spinner{width:50px;height:50px;border:5px solid rgba(255,255,255,.3);border-top:5px solid #fff;border-radius:50%;animation:spin 1s linear infinite;}
+@keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}
+.refreshing{animation:spin 1s linear infinite;}
+.swal2-container{z-index:999999!important;}
+
+/* AUTH */
+#auth-view{position:fixed;top:var(--bar-h);left:0;right:0;bottom:0;background-color:var(--auth-bg-dark);z-index:5000;display:none;flex-direction:column;overflow-y:auto;}
+#auth-view.active{display:flex;}
+.auth-top-section{height:35vh;min-height:150px;width:100%;background-color:var(--auth-bg-dark);display:flex;flex-direction:column;justify-content:center;align-items:center;color:white;padding:20px;text-align:center;}
+.auth-title-large{font-size:28px;font-weight:800;margin-bottom:5px;}
+.auth-subtitle{font-size:14px;color:#aaa;font-weight:400;}
+.auth-bottom-card{background-color:white;min-height:65vh;width:100%;border-top-left-radius:30px;border-top-right-radius:30px;padding:30px 25px;display:flex;flex-direction:column;position:relative;}
+.auth-card-title{font-size:24px;font-weight:800;text-align:center;color:#444;margin-bottom:25px;}
+.auth-input-group{margin-bottom:15px;position:relative;}
+.auth-input-field{width:100%;padding:15px;border:1px solid #ddd;border-radius:8px;font-size:14px;outline:none;color:#333;}
+.auth-input-field:focus{border-color:#333;}
+.auth-password-eye{position:absolute;right:15px;top:50%;transform:translateY(-50%);color:#777;cursor:pointer;}
+.auth-checkbox-row{display:flex;align-items:center;gap:10px;margin:10px 0 20px;font-size:12px;color:#555;}
+.auth-checkbox-row input[type="checkbox"]{width:16px;height:16px;}
+.auth-black-btn{width:100%;background-color:#1a1a1a;color:white;padding:16px;border-radius:30px;border:none;font-size:16px;font-weight:800;text-transform:uppercase;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.2);margin-bottom:15px;}
+.auth-footer-link{text-align:center;font-size:13px;color:#888;margin-top:10px;}
+.auth-footer-link span{color:#0091EA;font-weight:700;cursor:pointer;}
+.auth-forget-link{text-align:right;font-size:12px;color:#444;font-weight:600;margin-top:-10px;margin-bottom:20px;cursor:pointer;}
+
+/* LAYOUT */
+.app-section{display:none;background:var(--bg-color);min-height:100vh;}
+.app-section.active{display:block;}
+#tab-shop-view{background:white;text-align:center;padding:20px;display:none;flex-direction:column;align-items:center;}
+#tab-shop-view.active{display:flex;}
+.shop-image-container{width:100%;max-width:400px;margin:20px auto;cursor:pointer;border-radius:12px;overflow:hidden;}
+.shop-image-container img{width:100%;display:block;}
+.shop-text{font-size:16px;font-weight:700;color:#333;margin-top:10px;line-height:1.5;padding:0 10px;}
+
+/* HOME */
+.home-content-wrapper{padding:15px;}
+.hero-banner{overflow:hidden;background:#fff;position:relative;}
+.slider-container{width:100%;padding-bottom:56.25%;position:relative;overflow:hidden;background:#eee;}
+.slider-wrapper{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;transition:transform .5s ease-in-out;}
+.slide{min-width:100%;height:100%;flex-shrink:0;cursor:pointer;}
+.slide img{width:100%;height:100%;object-fit:cover;display:block;}
+.slider-dots{display:flex;justify-content:center;gap:6px;padding:10px 0;background:#fff;border-bottom:1px solid #eee;position:relative;z-index:10;}
+.dot{width:8px;height:8px;background:#ddd;border-radius:50%;transition:all .3s;}
+.dot.active{background:var(--secondary);width:20px;border-radius:10px;}
+.marquee-container{padding:10px 5px;font-weight:700;font-size:13px;width:100%;overflow:hidden;position:relative;white-space:nowrap;display:flex;align-items:center;}
+#dynamic-notice{color:#ff9800;font-weight:800;display:inline-block;padding-left:100%;animation:marqueeScroll 15s linear infinite;}
+@keyframes marqueeScroll{0%{transform:translate(0,0);}100%{transform:translate(-100%,0);}}
+.category-title{font-weight:900;font-size:18px;margin:15px 0 20px;text-transform:uppercase;text-align:center;color:#333;}
+.category-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;padding:0 5px;}
+.cat-card-new{background:#EEEEEE;border-radius:10px;overflow:hidden;cursor:pointer;border:3px solid #546E7A;display:flex;flex-direction:column;}
+.cat-card-img{width:100%;height:110px;object-fit:cover;background:white;border-bottom:1px solid #ddd;}
+.cat-card-info{padding:10px;background:#EEEEEE;flex:1;display:flex;flex-direction:column;justify-content:center;}
+.cat-card-title{font-weight:900;font-size:15px;color:#000;margin-bottom:2px;text-transform:uppercase;line-height:1.2;}
+.cat-card-count{font-size:12px;color:#777;font-weight:600;}
+
+/* PROFILE */
+.profile-header-bg{background:linear-gradient(135deg,#46b7e8 0%,#4b91d9 50%,#5669b7 100%);padding:18px 15px 12px;text-align:center;color:#fff;box-shadow:0 5px 18px rgba(63,81,181,.12);}
+.profile-avatar-box{display:flex;justify-content:center;margin-bottom:5px;}
+.profile-avatar-box img{width:70px;height:70px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.18);background:#fff;}
+.profile-name-new{margin:4px 0 0;font-size:18px;line-height:1.2;font-weight:800;color:#fff;}
+.profile-stats-new{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;margin-top:12px;width:100%;}
+.profile-stat-box{text-align:center;color:#fff;}
+.profile-stat-number{font-size:20px;font-weight:900;line-height:1;margin-bottom:4px;}
+.profile-stat-label{font-size:11px;font-weight:800;line-height:1.2;}
+.profile-bdt{font-size:18px;font-weight:900;line-height:1;margin-bottom:4px;}
+.profile-menu-area{background:#fffaff;padding-bottom:25px;}
+.profile-menu-new{width:100%;background:#fffaff;}
+.profile-menu-new .menu-item{min-height:52px;padding:8px 20px;display:flex;align-items:center;gap:15px;border-bottom:1px solid #e8e1e8;cursor:pointer;color:#17151b;font-size:16px;font-weight:600;background:#fffaff;}
+.profile-menu-new .menu-item:active{background:#f1eaf5;}
+.profile-menu-new .menu-item>i:last-child{margin-left:auto;color:#999;font-size:14px;}
+.profile-icon-box{width:36px;height:36px;min-width:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#e7f3ff;color:#369ee8;font-size:18px;}
+.profile-logout-btn-new{margin:20px 20px 10px;height:48px;border-radius:24px;background:#D32F2F;color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(211,47,47,.25);}
+.profile-version-new{text-align:center;color:#bdb5bd;font-size:11px;padding:4px 0 20px;}
+
+/* EDIT PROFILE */
+.ep-container{padding:20px;}
+.ep-avatar-section{text-align:center;margin-bottom:25px;}
+.ep-avatar-ring{width:100px;height:100px;border-radius:50%;border:4px solid #42a5f5;padding:5px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;}
+.ep-avatar-icon{font-size:50px;color:#42a5f5;}
+.ep-username{font-size:20px;font-weight:800;color:#333;}
+.ep-email{font-size:13px;color:#777;}
+.ep-card{background:white;border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 2px 10px rgba(0,0,0,.05);}
+.ep-card-title{font-size:16px;font-weight:800;color:#333;margin-bottom:15px;display:flex;align-items:center;gap:8px;}
+.ep-input-group{position:relative;margin-bottom:15px;}
+.ep-input-icon{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:#333;font-size:18px;}
+.ep-input{width:100%;padding:12px 12px 12px 45px;border:1px solid #ddd;border-radius:8px;font-size:14px;outline:none;}
+.ep-input:disabled{background:#f5f5f5;color:#777;}
+.ep-btn{width:100%;padding:15px;background:#263238;color:white;font-weight:800;border:none;border-radius:8px;cursor:pointer;}
+
+/* MATCH CARD */
+.match-card{background:white;border-radius:8px;box-shadow:0 2px 5px rgba(0,0,0,.1);margin-bottom:20px;overflow:hidden;border:1px solid #ddd;cursor:pointer;}
+.mc-header{display:flex;padding:10px;gap:10px;align-items:flex-start;}
+.mc-thumb{width:90px;height:55px;border-radius:5px;object-fit:cover;}
+.mc-header-info{flex:1;}
+.mc-title-row{font-size:15px;font-weight:800;color:#333;margin-bottom:2px;line-height:1.2;}
+.mc-date-row{font-size:11px;color:#D32F2F;font-weight:600;}
+.mc-stats-grid{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:5px 10px 15px 10px;gap:10px 0;}
+.mc-stat-box{display:flex;flex-direction:column;align-items:center;}
+.mc-stat-label{font-size:10px;color:#888;font-weight:700;text-transform:uppercase;}
+.mc-stat-value{font-size:13px;font-weight:900;color:#000;margin-top:2px;}
+.mc-join-row{display:flex;justify-content:space-between;align-items:flex-end;padding:0 10px 15px 10px;}
+.mc-progress-wrapper{flex:1;margin-right:15px;}
+.mc-prog-bar{height:8px;background:#E0E0E0;border-radius:4px;overflow:hidden;margin-bottom:4px;}
+.mc-prog-fill{height:100%;background:linear-gradient(90deg,#66BB6A,#43A047);border-radius:4px;}
+.mc-spots-info{display:flex;justify-content:space-between;font-size:11px;color:#666;font-weight:600;}
+.btn-join-main{border:1px solid var(--primary);color:var(--primary);background:white;padding:6px 25px;border-radius:4px;font-size:14px;font-weight:800;cursor:pointer;height:32px;display:flex;align-items:center;justify-content:center;}
+.btn-join-main:active{background:var(--primary);color:white;}
+.btn-join-main.disabled{background:#eee;color:#888;border-color:#ddd;pointer-events:none;}
+.mc-details-row{display:flex;justify-content:space-between;padding:0 10px 15px 10px;gap:10px;align-items:center;}
+.btn-details{border:1px solid #1565C0;color:#1565C0;background:white;padding:8px 10px;border-radius:4px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:5px;cursor:pointer;flex:1;justify-content:center;}
+.mc-footer-timer{background:#388E3C;color:white;text-align:center;padding:8px;font-size:14px;font-weight:700;display:flex;justify-content:center;align-items:center;gap:8px;}
+
+/* RESULT DETAILS */
+#result-details-view{background:#f5f5f5;}
+.rd-card{background:white;margin:15px;border-radius:5px;overflow:hidden;box-shadow:0 2px 5px rgba(0,0,0,.1);}
+.rd-title-box{padding:15px;text-align:center;border-bottom:1px solid #eee;}
+.rd-main-title{font-weight:800;font-size:16px;margin-bottom:5px;text-transform:uppercase;}
+.rd-sub-title{font-size:12px;color:#666;}
+.rd-stats-row{display:flex;justify-content:space-around;padding:15px 0;text-align:center;}
+.rd-stat-item div:first-child{font-size:11px;color:#888;font-weight:700;margin-bottom:5px;}
+.rd-stat-item div:last-child{font-size:14px;font-weight:900;color:#000;}
+.rd-header-blue{background:#3F51B5;color:white;text-align:center;font-weight:800;font-size:14px;padding:8px;text-transform:uppercase;}
+.rd-table-head{display:flex;background:#000;color:white;padding:8px 10px;font-size:12px;font-weight:700;}
+.rd-row{display:flex;padding:10px;background:white;border-bottom:1px solid #eee;font-size:13px;align-items:center;}
+.col-hash{width:10%;text-align:center;}
+.col-name{width:50%;font-weight:600;word-break:break-word;}
+.col-kill{width:20%;text-align:center;}
+.col-win{width:20%;text-align:right;}
+
+/* JOIN */
+.join-card{background:white;margin:15px;border-radius:10px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.05);margin-bottom:90px;}
+.join-match-title{font-size:18px;font-weight:900;color:#333;margin-bottom:5px;}
+.join-meta{font-size:13px;color:#666;margin-bottom:15px;}
+.join-info-row{display:flex;justify-content:space-between;margin-bottom:10px;font-size:14px;font-weight:700;color:#444;}
+.join-warning{border:1px dashed #ff9800;color:#ff9800;font-size:13px;font-weight:600;text-align:center;padding:10px;border-radius:5px;margin:15px 0;}
+.join-badge-container{text-align:center;margin-bottom:20px;}
+.join-badge{background:#ffc107;color:black;padding:5px 20px;border-radius:20px;font-weight:800;font-size:14px;display:inline-block;}
+.join-input{width:100%;padding:12px;border:1px solid #ddd;border-radius:5px;font-size:14px;margin-bottom:10px;outline:none;}
+.join-mode-row{display:flex;justify-content:center;gap:10px;margin-bottom:20px;}
+.join-mode-btn{padding:10px 22px;border-radius:10px;border:1px solid #9fa3c9;background:#c5cae9;color:#1a1a1a;font-size:15px;font-weight:900;cursor:pointer;}
+.join-mode-btn.active{background:#ffc107;border-color:#ffc107;}
+.join-btn-full{position:fixed;bottom:20px;left:5%;width:90%;background:#5E35B1;color:white;padding:15px;border-radius:30px;border:none;font-size:18px;font-weight:800;cursor:pointer;box-shadow:0 4px 10px rgba(94,53,177,.4);z-index:100;}
+
+/* WALLET */
+.wallet-redesign-container{background:#1e1e1e;min-height:100vh;color:white;padding-bottom:50px;}
+.wallet-gradient-card{background:var(--wallet-gradient);margin:15px;border-radius:15px;padding:20px;position:relative;color:white;box-shadow:0 5px 15px rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);}
+.wg-header{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;margin-bottom:30px;}
+.wg-header i{color:gold;font-size:20px;}
+.wg-wallet-text{color:#ffd700;margin-left:5px;font-weight:900;}
+.wg-label{font-size:13px;opacity:.9;font-weight:400;color:#ffeb3b;}
+.wg-balance{font-size:38px;font-weight:700;margin-top:5px;letter-spacing:1px;display:flex;align-items:center;gap:5px;}
+.wg-footer{position:absolute;bottom:15px;right:20px;font-size:12px;font-weight:800;letter-spacing:1px;opacity:.8;}
+.wallet-stats-white-card{background:white;margin:0 15px;border-radius:20px;padding:20px 10px;display:flex;justify-content:space-around;color:#333;box-shadow:0 4px 10px rgba(0,0,0,.1);}
+.ws-item{text-align:center;flex:1;}
+.ws-item:first-child{border-right:1px solid #eee;}
+.ws-icon{font-size:24px;margin-bottom:8px;color:#333;}
+.ws-label{font-size:12px;font-weight:800;color:#5a3be2;text-transform:uppercase;margin-bottom:5px;}
+.ws-amount{font-size:22px;font-weight:900;color:#333;}
+.wallet-action-row{display:flex;gap:15px;padding:20px 15px;}
+.wa-btn{flex:1;padding:15px;border-radius:12px;border:none;color:white;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 4px 6px rgba(0,0,0,.2);}
+.wa-btn.add{background:#5a4bda;}
+.wa-btn.withdraw{background:#00c853;}
+.wallet-section-title{padding:10px 20px 0;font-size:18px;font-weight:800;color:white;margin-bottom:15px;}
+.quick-action-card{background:white;margin:0 15px 20px;border-radius:15px;padding:15px 20px;display:flex;align-items:center;justify-content:space-between;color:#333;cursor:pointer;}
+.qa-info{display:flex;align-items:center;gap:15px;}
+.qa-icon{width:40px;height:40px;background:#e3f2fd;color:#2196f3;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;}
+.qa-text div:first-child{font-weight:800;font-size:15px;}
+.qa-text div:last-child{font-size:12px;color:#777;margin-top:2px;}
+.learn-list{padding:0 15px 30px;}
+.learn-item{background:white;border-radius:15px;padding:15px 20px;margin-bottom:15px;display:flex;align-items:center;justify-content:space-between;color:#333;cursor:pointer;}
+.li-icon{width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:24px;margin-right:15px;}
+
+/* ADD MONEY */
+.am-method-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:15px 15px 0 15px;}
+.am-card{background:white;border-radius:8px;padding:12px 5px;text-align:center;position:relative;box-shadow:0 2px 5px rgba(0,0,0,.05);border:2px solid transparent;cursor:pointer;}
+.am-card img{width:35px;height:35px;object-fit:contain;display:block;margin:0 auto 5px;}
+.am-card span{font-size:12px;font-weight:600;color:#555;}
+.am-card.active{border-color:#9C27B0;}
+.am-check{position:absolute;top:5px;right:5px;color:#9C27B0;font-size:14px;display:none;}
+.am-card.active .am-check{display:block;}
+.am-content-container{padding:15px;}
+.am-box{border-radius:12px;padding:20px;color:white;box-shadow:0 4px 10px rgba(0,0,0,.1);}
+.am-box.bkash{background-color:var(--bkash-color);}
+.am-box.rocket{background-color:var(--rocket-color);}
+.am-box.nagad{background-color:var(--nagad-color);}
+.am-title{text-align:center;font-weight:700;font-size:16px;margin-bottom:15px;}
+.am-input{width:100%;padding:12px;border-radius:5px;border:none;color:white;font-size:14px;outline:none;margin-bottom:15px;text-align:center;}
+.am-input::placeholder{color:rgba(255,255,255,.7);}
+.am-box.bkash .am-input{background:var(--bkash-dark);}
+.am-box.rocket .am-input{background:var(--rocket-dark);}
+.am-box.nagad .am-input{background:var(--nagad-dark);}
+.am-list{list-style:none;font-size:13px;line-height:1.6;}
+.am-list li{position:relative;padding-left:15px;margin-bottom:5px;}
+.am-list li::before{content:'';position:absolute;left:0;top:7px;width:8px;height:8px;background:white;border-radius:50%;}
+.am-num-row{display:flex;align-items:center;gap:10px;margin-top:5px;font-weight:800;color:#FFEB3B;font-size:15px;}
+.am-copy-btn{background:#9E9E9E;color:white;border:none;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600;display:flex;align-items:center;gap:4px;cursor:pointer;}
+.am-verify-btn{width:100%;padding:14px;background:#E2136E;color:white;border:none;font-weight:900;font-size:18px;text-transform:uppercase;cursor:pointer;border-radius:8px;margin-top:15px;box-shadow:0 4px 6px rgba(0,0,0,.2);transition:background .3s;}
+
+/* WITHDRAW */
+.withdraw-new-container{background:black;min-height:100vh;padding:20px;}
+.withdraw-balance-card{background:white;border-radius:12px;padding:30px 20px;text-align:center;margin-bottom:20px;box-shadow:0 2px 10px rgba(0,0,0,.1);}
+.wb-icon{margin-bottom:10px;display:block;}
+.wb-icon img{width:40px;}
+.wb-label{color:#777;font-weight:700;font-size:14px;margin-bottom:5px;}
+.wb-amount{color:#1a237e;font-size:28px;font-weight:900;}
+.withdraw-section-box{background:white;border-radius:12px;padding:20px;margin-bottom:20px;}
+.wsb-title{font-size:14px;font-weight:800;color:#333;margin-bottom:15px;display:flex;align-items:center;gap:8px;}
+.method-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.method-card{border:1px solid #eee;border-radius:8px;padding:15px 5px;text-align:center;cursor:pointer;transition:all .2s;}
+.method-card img{width:40px;height:40px;object-fit:contain;display:block;margin:0 auto 5px;}
+.method-card span{font-size:11px;font-weight:700;color:#555;}
+.method-card.active{border:2px solid var(--primary);background:#e3f2fd;}
+.wd-input-group{display:flex;align-items:center;border-bottom:1px solid #eee;padding:10px 0;margin-bottom:20px;}
+.wd-icon{color:#999;width:30px;font-size:18px;}
+.wd-input{border:none;outline:none;flex:1;font-size:16px;font-weight:600;color:#333;background:transparent;}
+.min-notice{background:#fff3e0;color:#f57c00;padding:10px;font-size:12px;border-radius:5px;display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:20px;}
+.wd-submit-btn{background:#00c853;color:white;width:100%;padding:15px;border:none;border-radius:8px;font-size:16px;font-weight:800;text-transform:uppercase;cursor:pointer;box-shadow:0 4px 10px rgba(0,200,83,.3);}
+
+/* HISTORY */
+.history-card{background:white;border-radius:8px;box-shadow:0 2px 5px rgba(0,0,0,.05);margin:10px 15px;padding:15px;display:flex;justify-content:space-between;align-items:center;border-left:5px solid transparent;}
+.hc-left{display:flex;flex-direction:column;gap:3px;}
+.hc-title{font-weight:800;font-size:14px;color:#333;text-transform:uppercase;}
+.hc-date{font-size:11px;color:#888;}
+.hc-amount{font-size:12px;font-weight:800;color:#000;margin-top:5px;}
+.hc-right{display:flex;flex-direction:column;align-items:flex-end;gap:5px;}
+.hc-tag{background:#111;color:white;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;}
+
+/* MODALS */
+.modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:3000;display:none;align-items:center;justify-content:center;}
+.modal.active{display:flex;}
+.modal-box{background:white;width:90%;max-width:350px;border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.3);}
+.popup-header-yellow{background:#FFD54F;padding:15px;text-align:center;position:relative;}
+.popup-title{font-weight:900;font-size:18px;color:#000;text-transform:uppercase;}
+.popup-subtitle{font-size:11px;color:#444;margin-top:2px;}
+.popup-close-btn{position:absolute;top:-15px;left:50%;transform:translateX(-50%) translateY(-50%);background:white;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#555;box-shadow:0 2px 5px rgba(0,0,0,.2);cursor:pointer;z-index:5;}
+.popup-content{padding:20px;background:white;text-align:center;}
+.prize-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:14px;color:#555;justify-content:flex-start;}
+.prize-icon{width:16px;text-align:center;}
+.warning-popup-icon{font-size:40px;color:#FF5722;margin-bottom:15px;}
+.warning-popup-btn{background:#FF5722;color:white;border:none;padding:10px 25px;border-radius:5px;font-weight:bold;margin-top:15px;cursor:pointer;}
+.btn-copy{background:#3F51B5;color:white;border:none;padding:4px 12px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;display:block;}
+.startup-modal-box{background:white;border-radius:15px;padding:25px;width:85%;max-width:320px;text-align:left;position:relative;}
+.startup-content{font-size:14px;color:#333;line-height:1.6;margin-bottom:20px;}
+.startup-btn{background:#ff9800;color:white;font-weight:800;font-size:16px;width:100%;padding:12px;border:none;border-radius:30px;cursor:pointer;}
+
+/* NAV */
+.back-nav{padding:15px;color:#000;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:10px;background:white;border-bottom:1px solid #eee;font-size:16px;width:100%;position:sticky;top:var(--bar-h);z-index:100;}
+.back-nav.dark-mode{background:#000;color:white;border-bottom:1px solid #333;}
+.page-head{padding:20px;display:flex;align-items:center;justify-content:space-between;background:#fff;position:sticky;top:var(--bar-h);z-index:100;border-bottom:1px solid #f0f0f0;}
+.hidden{display:none!important;}
+.tab-bar{position:fixed;bottom:0;left:0;width:100%;height:65px;background:white;display:flex;justify-content:space-around;align-items:center;box-shadow:0 -2px 10px rgba(0,0,0,.05);z-index:1000;border-top:1px solid #f0f0f0;}
+.tab-item{display:flex;flex-direction:column;align-items:center;width:20%;color:#000;cursor:pointer;}
+.tab-icon-box{display:flex;justify-content:center;align-items:center;margin-bottom:2px;transition:all .2s ease;}
+.tab-item img{width:24px;height:24px;}
+.tab-item span{font-size:10px;margin-top:2px;font-weight:600;color:#555;}
+.tab-item.active span{font-weight:900;color:#000;}
+.tab-item.active .tab-icon-box{background-color:var(--primary-light);width:60px;height:32px;border-radius:16px;}
+.fab-telegram{position:fixed;bottom:80px;right:20px;width:50px;height:50px;border-radius:50%;box-shadow:0 4px 10px rgba(0,0,0,.2);z-index:2000;cursor:pointer;background:#fff;padding:5px;display:flex;align-items:center;justify-content:center;}
+.fab-telegram img{width:100%;height:100%;object-fit:contain;}
+.empty-msg{text-align:center;padding:30px;color:#999;font-weight:600;}
+
+/* LEADERBOARD */
+.podium-container{display:flex;justify-content:center;align-items:flex-end;gap:10px;padding:20px 0 10px;}
+.podium-item{display:flex;flex-direction:column;align-items:center;flex:1;max-width:130px;}
+.podium-rank-badge{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;color:white;margin-bottom:-12px;z-index:5;box-shadow:0 3px 8px rgba(0,0,0,.15);border:3px solid white;}
+.podium-rank-1 .podium-rank-badge{background:#FFC107;color:#000;}
+.podium-rank-2 .podium-rank-badge{background:#9E9E9E;color:white;}
+.podium-rank-3 .podium-rank-badge{background:#CD7F32;color:white;}
+.podium-circle{width:90px;height:90px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:50px;margin-bottom:10px;position:relative;z-index:1;box-shadow:0 5px 15px rgba(0,0,0,.1);}
+.podium-rank-1 .podium-circle{width:110px;height:110px;font-size:60px;box-shadow:0 8px 20px rgba(255,107,107,.35);}
+.podium-name{font-size:13px;font-weight:900;color:#000;text-align:center;margin-top:8px;text-transform:uppercase;word-break:break-word;}
+.podium-amount{font-size:13px;font-weight:700;color:#555;margin-top:2px;text-align:center;}
+.lb-list-item{display:flex;align-items:center;background:#ECEDEF;border-radius:16px;padding:12px 18px;margin-bottom:12px;border:1px solid #e5e7eb;}
+.lb-list-rank{font-size:16px;font-weight:900;color:#000;width:45px;text-align:left;}
+.lb-list-avatar{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;margin-right:15px;}
+.lb-list-info{flex:1;min-width:0;}
+.lb-list-name{font-size:16px;font-weight:800;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lb-list-amount{font-size:15px;font-weight:900;color:#000;}
+.lb-loading{text-align:center;padding:40px;color:#999;font-weight:600;}
+
+/* RULES */
+.rule-tab-btn{padding:10px 20px;border-radius:8px;font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer;background:#E8EAF6;color:#555;border:2px solid transparent;}
+.rule-tab-btn.active{background:#FFC107;color:#000;border-color:#FFC107;}
+.rule-block{margin-bottom:22px;padding:15px;background:#fafafa;border-radius:10px;border-left:4px solid #FFC107;}
+.rule-block-title{font-size:15px;font-weight:900;color:#1a1a1a;margin-bottom:10px;}
+.rule-block-content{font-size:14px;line-height:1.8;color:#333;}
+.rules-empty{text-align:center;padding:60px 20px;color:#999;font-weight:600;font-size:14px;}
+</style>
+</head>
+
+<body>
+
+<div id="app-splash">
+    <div class="splash-logo-wrapper">
+        <div class="splash-ring"></div>
+        <div class="splash-logo-box"><img id="splash-logo" src="https://i.ibb.co/yFrqnRqM/file-000000003f708211b17a880f7b3cd85a.png" alt="Logo" onerror="this.style.display='none'"></div>
+    </div>
+    <div class="splash-app-name" id="splash-app-name">BOOYAH ARENA</div>
+    <div class="splash-version">2.0</div>
+    <div class="splash-bottom-area">
+        <div class="splash-welcome">Welcome back!</div>
+        <div class="splash-line"></div>
+        <div class="splash-dots-container"><div class="splash-dot"></div><div class="splash-dot"></div><div class="splash-dot"></div></div>
+    </div>
+    <span class="particle" style="left:10%;animation-duration:5s;"></span>
+    <span class="particle" style="left:35%;animation-duration:6s;animation-delay:2s;"></span>
+    <span class="particle" style="left:50%;animation-duration:8s;"></span>
+    <span class="particle" style="left:80%;animation-duration:9s;animation-delay:.5s;"></span>
+</div>
+
+<div id="global-loader"><div class="spinner"></div></div>
+
+<div id="apk-download-bar" style="position:fixed;top:0;left:0;width:100%;height:52px;background:#12121c;color:white;align-items:center;justify-content:space-between;padding:0 12px;z-index:99998;box-shadow:0 3px 10px rgba(0,0,0,.5);border-bottom:2px solid #ff9800;">
+    <div style="display:flex;align-items:center;gap:8px;">
+        <img src="https://cdn-icons-png.flaticon.com/512/226/226770.png" style="width:24px;height:24px;" alt="Android">
+        <div style="line-height:1.2;"><div style="font-size:12px;font-weight:800;color:#fff;">BOOYAH ARENA APP</div><div style="font-size:9px;color:#aaa;">সেরা অভিজ্ঞতার জন্য অ্যাপ নামান</div></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+        <a id="apk-link" href="https://booyaharena.gamer.gd" target="_blank" rel="noopener" style="background:#ff9800;color:#000;padding:6px 12px;border-radius:20px;font-size:11px;font-weight:900;text-decoration:none;display:flex;align-items:center;gap:5px;box-shadow:0 2px 6px rgba(255,152,0,.4);"><i class="fas fa-download"></i> Download APK</a>
+        <span onclick="document.documentElement.classList.add('bar-closed')" style="font-size:16px;color:#888;cursor:pointer;padding:0 4px;font-weight:bold;">✕</span>
+    </div>
+</div>
+
+<div class="fab-telegram" onclick="window.openSupport()"><img src="https://img.icons8.com/?size=100&id=yjJvTQzQoKEy&format=png&color=000000" alt="Support"></div>
+
+<!-- AUTH VIEW -->
+<div id="auth-view">
+    <div id="login-container" style="width:100%;display:flex;flex-direction:column;flex:1;">
+        <div class="auth-top-section"><div class="auth-title-large">Welcome Back</div><div class="auth-subtitle">Sign in to your account</div></div>
+        <div class="auth-bottom-card">
+            <div class="auth-card-title">Sign In</div>
+            <div class="auth-input-group"><input type="email" id="login-email" class="auth-input-field" placeholder="Email Address" autocapitalize="none"></div>
+            <div class="auth-input-group"><input type="password" id="login-pass" class="auth-input-field" placeholder="Password"><i class="fas fa-eye-slash auth-password-eye" onclick="window.togglePassVisibility('login-pass', this)"></i></div>
+            <div class="auth-checkbox-row"><input type="checkbox" id="login-terms" checked><span>I agree to the Terms and Conditions and Privacy Policy</span></div>
+            <button class="auth-black-btn" onclick="window.emailLogin()">Sign In</button>
+            <div class="auth-forget-link" onclick="window.toggleAuthMode('forgot')">Forget Password ?</div>
+            <div class="auth-footer-link">Im a new user <span onclick="window.toggleAuthMode('register')">Register Now</span></div>
+        </div>
+    </div>
+    <div id="register-container" style="width:100%;display:none;flex-direction:column;flex:1;">
+        <div class="auth-top-section"><div class="auth-title-large">Let's Start</div><div class="auth-subtitle">Create an account</div></div>
+        <div class="auth-bottom-card">
+            <div class="auth-card-title">Sign Up</div>
+            <div class="auth-input-group"><input type="text" id="reg-username" class="auth-input-field" placeholder="UserName" maxlength="20" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+            <div class="auth-input-group"><input type="email" id="reg-email" class="auth-input-field" placeholder="Email Address" autocapitalize="none" autocomplete="off"></div>
+            <div class="auth-input-group"><input type="tel" id="reg-phone" class="auth-input-field" placeholder="Mobile Number (01XXXXXXXXX)" maxlength="14"></div>
+            <div class="auth-input-group" id="reg-pass-group"><input type="password" id="reg-pass" class="auth-input-field" placeholder="Password"><i class="fas fa-eye-slash auth-password-eye" onclick="window.togglePassVisibility('reg-pass', this)"></i></div>
+            <div class="auth-input-group"><input type="text" id="reg-promo" class="auth-input-field" placeholder="Refer Code (Optional)"></div>
+            <div class="auth-checkbox-row"><input type="checkbox" id="reg-terms" checked><span>I agree to the Terms and Conditions and Privacy Policy</span></div>
+            <button class="auth-black-btn" onclick="window.emailRegister()">SIGN UP</button>
+            <div class="auth-footer-link">Already have an account <span onclick="window.toggleAuthMode('login')">Sign in here</span></div>
+        </div>
+    </div>
+    <div id="forgot-container" style="width:100%;display:none;flex-direction:column;flex:1;">
+        <div class="auth-top-section"><div class="auth-title-large">Reset Password</div><div class="auth-subtitle">Enter your email to receive reset link</div></div>
+        <div class="auth-bottom-card">
+            <div class="auth-card-title">Forgot Password</div>
+            <div class="auth-input-group"><input type="email" id="forgot-email" class="auth-input-field" placeholder="Enter Your Email Address" autocapitalize="none"></div>
+            <button class="auth-black-btn" onclick="window.sendResetEmail()">Send Reset Link</button>
+            <div class="auth-footer-link" style="margin-top:15px;">Remember password? <span onclick="window.toggleAuthMode('login')">Sign In here</span></div>
+        </div>
+    </div>
+</div>
+
+<main id="main-content" style="display:none;">
+
+    <section id="tab-shop-view" class="app-section">
+        <div class="shop-image-container" onclick="window.openShopLink()"><img src="https://i.supaimg.com/2fd5424a-9f20-4ccb-ac8d-d5e07a42aafa.png" alt="Diamond Topup" onerror="imgFallback(this)"></div>
+        <div class="shop-text">১০০% বিশ্বাসের সাথে ডায়মন্ড টপআপ করতে উপরের ছবিতে ক্লিক করুন ☝️☝️☝️</div>
+    </section>
+
+    <section id="tab-home-view" class="app-section active">
+        <div class="hero-banner"><div class="slider-container"><div id="banner-slider-wrapper" class="slider-wrapper"></div></div><div id="slider-dots" class="slider-dots"></div></div>
+        <div class="home-content-wrapper">
+            <div class="marquee-container"><div id="dynamic-notice">Welcome to BOOYAH ARENA Tour! Join matches and win big prizes.</div></div>
+            <div class="category-title">FREE FIRE</div>
+            <div id="dynamic-category-list" class="category-grid"></div>
+        </div>
+    </section>
+
+    <section id="tab-mymatches-view" class="app-section"><h2 style="margin-bottom:15px;font-weight:900;color:#333;padding:15px;">My Matches</h2><div id="mymatches-container" style="padding:0 15px;"></div></section>
+    <section id="tab-result-view" class="app-section"><h2 style="margin-bottom:15px;font-weight:900;color:#333;padding:15px;">Match Results</h2><div id="result-container" style="padding:0 15px;"></div></section>
+
+    <section id="tab-profile-view" class="app-section">
+        <div class="profile-header-bg">
+            <div class="profile-avatar-box"><img id="profile-avatar" alt="Profile" onerror="this.onerror=null;this.src=window.AVATAR"></div>
+            <h3 id="profile-name" class="profile-name-new">Guest User</h3>
+            <div class="profile-stats-new">
+                <div class="profile-stat-box"><div id="profile-match-count" class="profile-stat-number">0</div><div class="profile-stat-label">ম্যাচ জয়েন করেছেন</div></div>
+                <div class="profile-stat-box"><div class="profile-bdt">BDT <span id="profile-bal-total">0</span></div><div class="profile-stat-label">টোটাল ব্যালেন্স</div></div>
+                <div class="profile-stat-box"><div class="profile-bdt">BDT <span id="profile-bal-win">0</span></div><div class="profile-stat-label">এখন পর্যন্ত জিতেছেন</div></div>
+            </div>
+        </div>
+        <div class="profile-menu-area">
+            <div class="profile-menu-new">
+                <div class="menu-item" onclick="window.navigateSub('wallet')"><div class="profile-icon-box"><i class="fas fa-wallet"></i></div><span>Wallet</span><i class="fas fa-chevron-right"></i></div>
+                <div class="menu-item" onclick="window.navigateSub('withdraw')"><div class="profile-icon-box"><i class="fas fa-money-bill-transfer"></i></div><span>Withdraw</span><i class="fas fa-chevron-right"></i></div>
+                <div class="menu-item" onclick="window.navigateSub('edit-profile')"><div class="profile-icon-box"><i class="fas fa-circle-user"></i></div><span>My Profile</span><i class="fas fa-chevron-right"></i></div>
+                <div class="menu-item" onclick="window.openRulesPage()"><div class="profile-icon-box"><i class="fas fa-list-check"></i></div><span>All Rules</span><i class="fas fa-chevron-right"></i></div>
+                <div class="menu-item" onclick="window.openLeaderboard()"><div class="profile-icon-box"><i class="fas fa-chart-line"></i></div><span>Top Players</span><i class="fas fa-chevron-right"></i></div>
+                <div class="menu-item" onclick="window.navigateSub('refer')"><div class="profile-icon-box"><i class="fas fa-gift"></i></div><span>Refer &amp; Earn</span><i class="fas fa-chevron-right"></i></div>
+                <div class="menu-item" onclick="window.navigateSub('developer')"><div class="profile-icon-box"><i class="fas fa-code"></i></div><span>Developer Profile</span><i class="fas fa-chevron-right"></i></div>
+            </div>
+            <div class="profile-logout-btn-new" onclick="window.handleLogout()" id="profile-logout-btn"><i class="fas fa-sign-out-alt" style="margin-right:8px;"></i> Logout</div>
+            <div class="profile-version-new">App Version 2.0</div>
+        </div>
+    </section>
+
+    <section id="matches-view" class="app-section"><div class="back-nav" onclick="window.goBack()"><i class="fas fa-arrow-left"></i> Back</div><div id="matches-container" style="padding:15px;"></div></section>
+
+    <section id="edit-profile-view" class="app-section">
+        <div class="back-nav dark-mode" onclick="window.goBack()"><i class="fas fa-arrow-left"></i> My Profile</div>
+        <div class="ep-container">
+            <div class="ep-avatar-section"><div class="ep-avatar-ring"><i class="fas fa-user ep-avatar-icon"></i></div><div class="ep-username" id="ep-name-display">User</div><div class="ep-email" id="ep-email-display">user@mail.com</div></div>
+            <div class="ep-card">
+                <div class="ep-card-title"><i class="fas fa-user"></i> Basic Details</div>
+                <div class="ep-input-group"><i class="fas fa-user-circle ep-input-icon"></i><input type="text" id="ep-username" class="ep-input" placeholder="Username" disabled></div>
+                <div class="ep-input-group"><i class="fas fa-envelope ep-input-icon"></i><input type="email" id="ep-email" class="ep-input" placeholder="Email" disabled></div>
+                <div class="ep-input-group"><i class="fas fa-phone ep-input-icon"></i><input type="tel" id="ep-phone" class="ep-input" placeholder="Mobile Number" maxlength="14"></div>
+            </div>
+            <div class="ep-card">
+                <div class="ep-card-title"><i class="fas fa-lock"></i> Password Change</div>
+                <div class="ep-input-group"><i class="fas fa-lock ep-input-icon"></i><input type="password" id="ep-pass-cur" class="ep-input" placeholder="Current Password"></div>
+                <div class="ep-input-group"><i class="fas fa-lock ep-input-icon"></i><input type="password" id="ep-pass-new" class="ep-input" placeholder="New Password"></div>
+                <div class="ep-input-group"><i class="fas fa-lock ep-input-icon"></i><input type="password" id="ep-pass-con" class="ep-input" placeholder="Confirm Password"></div>
+            </div>
+            <button class="ep-btn" onclick="window.saveProfile()">Save Changes</button>
+        </div>
+    </section>
+
+    <section id="leaderboard-view" class="app-section" style="background:#fff;">
+        <div class="page-head"><div onclick="window.goBack()" style="cursor:pointer;width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i class="fas fa-chevron-left" style="color:#000;font-size:22px;"></i></div><div style="font-size:22px;font-weight:900;color:#000;">Leaderboard</div><div style="width:40px;"></div></div>
+        <div id="leaderboard-podium" style="padding:30px 15px 20px;"></div>
+        <div id="leaderboard-list" style="padding:0 15px 30px;"></div>
+    </section>
+
+    <section id="refer-view" class="app-section" style="background:#fff;">
+        <div class="back-nav" onclick="window.goBack()"><i class="fas fa-arrow-left"></i> Refer &amp; Earn</div>
+        <div style="padding:25px;text-align:center;">
+            <div style="font-size:14px;color:#666;">আপনার রেফার কোড</div>
+            <div id="ref-code" style="font-size:28px;font-weight:900;margin:10px 0 15px;">-</div>
+            <button class="ep-btn" onclick="window.copyToClipboard('ref-code')">Copy Code</button>
+            <div id="ref-info" style="margin-top:20px;font-size:14px;line-height:1.8;color:#444;"></div>
+            <div id="ref-list" style="margin-top:15px;text-align:left;font-size:14px;"></div>
+        </div>
+    </section>
+
+    <section id="developer-view" class="app-section" style="background:#fff;">
+        <div class="back-nav" onclick="window.goBack()" style="background:transparent;border:none;padding:25px 20px;gap:15px;"><i class="fas fa-chevron-left" style="font-size:22px;color:#000;"></i><span style="font-size:20px;font-weight:800;color:#000;">Developer Profile</span></div>
+        <div style="padding:0 25px 40px;">
+            <div style="font-size:22px;font-weight:700;color:#4a4a4a;margin-bottom:20px;">টুর্নামেন্ট অ্যাপ বিক্রি হচ্ছে</div>
+            <div style="font-size:15px;font-weight:600;color:#4a4a4a;line-height:1.5;margin-bottom:25px;">আমরা তৈরি করে দিচ্ছি আপনার নিজস্ব Android Tournament App এবং Website Tournament System | Apps are custom-built in my own style. Need one? Inbox me! 🔥 অ্যাপগুলো নিজের স্টাইলে তৈরি করি। লাগলে ইনবক্স করুন!</div>
+            <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:30px;">
+                <div style="display:flex;align-items:center;gap:10px;font-weight:700;color:#333;font-size:15px;"><i class="fas fa-check"></i> Automatic Payment System All App</div>
+                <div style="display:flex;align-items:center;gap:10px;font-weight:700;color:#333;font-size:15px;"><i class="fas fa-check"></i> All Admin Control</div>
+                <div style="display:flex;align-items:center;gap:10px;font-weight:700;color:#333;font-size:15px;"><i class="fas fa-check"></i> CM FF Club App</div>
+                <div style="display:flex;align-items:center;gap:10px;font-weight:700;color:#333;font-size:15px;"><i class="fas fa-check"></i> ZVY TOUR App</div>
+                <div style="display:flex;align-items:center;gap:10px;font-weight:700;color:#333;font-size:15px;"><i class="fas fa-check"></i> সম্পূর্ণ কাস্টম ডিজাইন / নিজের মতো করে</div>
+            </div>
+            <div style="font-size:16px;font-weight:800;color:#333;margin-bottom:20px;display:flex;align-items:center;gap:10px;"><span style="font-size:20px;">💰</span> শুরু মাত্র ১,০০০ / ৫০০০ টাকা পর্যন্ত !</div>
+            <a href="https://t.me/Booyah_Arena_OfficialR" target="_blank" rel="noopener" style="font-size:18px;font-weight:800;color:#673AB7;text-decoration:underline;display:block;">DEVELOPER RAFI</a>
+        </div>
+    </section>
+
+    <section id="match-details-view" class="app-section" style="background:#f5f5f5;">
+        <div class="back-nav" style="justify-content:space-between;padding:15px 20px;">
+            <div onclick="window.goBack()" style="display:flex;align-items:center;gap:10px;cursor:pointer;"><i class="fas fa-arrow-left"></i> Details Page</div>
+            <div onclick="window.refreshMatchDetails()" style="cursor:pointer;width:38px;height:38px;display:flex;align-items:center;justify-content:center;background:#f0f0f0;border-radius:50%;" id="md-refresh-btn"><i class="fas fa-sync-alt" style="color:#3F51B5;font-size:16px;"></i></div>
+        </div>
+        <div style="background:#fff;padding:15px 20px;border-bottom:1px solid #eee;">
+            <div id="md-title" style="font-size:18px;font-weight:900;color:#1a1a1a;margin-bottom:12px;">Match Name</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+                <span style="background:#F5F5F5;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:700;color:#333;">Type: <span id="md-type" style="color:#000;">-</span></span>
+                <span style="background:#F5F5F5;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:700;color:#333;">Version: <span id="md-version" style="color:#000;">-</span></span>
+                <span style="background:#F5F5F5;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:700;color:#333;">Map: <span id="md-map" style="color:#000;">-</span></span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+                <span style="background:#F5F5F5;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:700;color:#333;">Match Type: <span style="color:#000;">Paid</span></span>
+                <span style="background:#F5F5F5;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:700;color:#333;">Entry fee: <span id="md-entry" style="color:#000;">-</span></span>
+            </div>
+            <div style="background:#F5F5F5;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700;color:#333;display:inline-block;">Match Schedule: <span id="md-schedule" style="color:#000;">-</span></div>
+        </div>
+        <div style="background:#fff;padding:15px 20px;border-bottom:1px solid #eee;margin-top:8px;">
+            <div style="font-size:17px;font-weight:900;color:#1a1a1a;margin-bottom:12px;">Prize Details</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <span style="background:#F5F5F5;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700;color:#333;">Winning Prize: <span id="md-prize" style="color:#000;">-</span></span>
+                <span style="background:#F5F5F5;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700;color:#333;">Per Kill: <span id="md-perkill" style="color:#000;">-</span></span>
+            </div>
+        </div>
+        <div style="background:#fff;padding:15px 20px;margin-top:8px;">
+            <div id="md-room-notice" style="background:#FFC107;color:#000;padding:12px 15px;border-radius:8px;font-size:13px;font-weight:800;text-align:center;"></div>
+            <div id="md-room-details" style="display:none;margin-top:12px;background:#E8F5E9;border:2px dashed #4CAF50;border-radius:8px;padding:15px;">
+                <div style="text-align:center;margin-bottom:10px;"><div style="font-size:12px;color:#666;font-weight:700;">ROOM ID</div><div style="font-size:22px;font-weight:900;color:#1B5E20;" id="md-room-id">--</div></div>
+                <div style="text-align:center;"><div style="font-size:12px;color:#666;font-weight:700;">PASSWORD</div><div style="font-size:22px;font-weight:900;color:#1B5E20;" id="md-room-pass">--</div></div>
+            </div>
+        </div>
+        <div style="background:#fff;padding:15px 20px;margin-top:8px;"><div id="md-timer" class="mc-footer-timer" style="border-radius:8px;padding:14px;font-size:16px;font-weight:900;"></div></div>
+        <div style="background:#fff;padding:15px 20px;margin-top:8px;"><div style="font-size:17px;font-weight:900;color:#1a1a1a;margin-bottom:15px;">Match Instructions and Rules</div><div id="md-rules-container"></div></div>
+        <div style="background:#fff;padding:15px 20px 60px;margin-top:8px;">
+            <div style="border-top:2px dashed #ccc;margin:20px 0 15px;"></div>
+            <div style="text-align:center;font-size:17px;font-weight:900;color:#1a1a1a;margin-bottom:15px;">Registered Participants</div>
+            <div id="md-p-list"></div>
+        </div>
+    </section>
+
+    <section id="result-details-view" class="app-section"><div class="back-nav dark-mode" onclick="window.goBack()"><i class="fas fa-arrow-left"></i> Results</div><div id="rd-container"></div></section>
+
+    <section id="join-match-view" class="app-section">
+        <div class="back-nav" onclick="window.goBack()"><i class="fas fa-arrow-left"></i> Match Joining</div>
+        <div class="join-card">
+            <div class="join-match-title" id="join-page-title">Match Name</div>
+            <div class="join-meta" id="join-page-meta">Time</div>
+            <div class="join-info-row"><span>Win Prize: <span id="join-page-win">0</span> TK</span><span>Entry Fee: <span id="join-page-fee">0</span> TK</span></div>
+            <div class="join-warning">*অবশ্যই এখানে আপনার গেমের এর নামটি দিয়ে জয়েন করবেন।</div>
+            <div class="join-mode-row" id="join-mode-row">
+                <button type="button" class="join-mode-btn" data-mode="1" onclick="window.setJoinMode(1)">Solo</button>
+                <button type="button" class="join-mode-btn" data-mode="2" onclick="window.setJoinMode(2)">Duo</button>
+                <button type="button" class="join-mode-btn" data-mode="4" onclick="window.setJoinMode(4)">Squad</button>
+            </div>
+            <div id="join-inputs-container"></div>
+        </div>
+        <button class="join-btn-full" onclick="window.confirmJoin()">Join Now!</button>
+    </section>
+
+    <section id="wallet-view" class="app-section">
+        <div class="wallet-redesign-container">
+            <div class="back-nav dark-mode" onclick="window.goBack()"><i class="fas fa-arrow-left"></i> My Wallet</div>
+            <div class="wallet-gradient-card">
+                <div class="wg-header"><i class="fas fa-credit-card"></i> BOOYAH ARENA <span class="wg-wallet-text">WALLET</span></div>
+                <div class="wg-label">Available Balance</div>
+                <div class="wg-balance">৳ <span id="wallet-balance-display">0</span></div>
+                <div class="wg-footer">GAMING</div>
+            </div>
+            <div class="wallet-stats-white-card">
+                <div class="ws-item"><div class="ws-icon"><i class="fas fa-wallet" style="color:#2196f3"></i></div><div class="ws-label">DEPOSITED</div><div class="ws-amount">৳ <span id="deposit-available-wallet">0</span></div></div>
+                <div class="ws-item"><div class="ws-icon"><i class="fas fa-trophy" style="color:#000"></i></div><div class="ws-label">WINNING</div><div class="ws-amount">৳ <span id="withdraw-available-wallet">0</span></div></div>
+            </div>
+            <div class="wallet-action-row">
+                <button class="wa-btn add" onclick="window.navigateSub('add-money')"><i class="fas fa-plus-circle"></i> Add Money</button>
+                <button class="wa-btn withdraw" onclick="window.navigateSub('withdraw')"><i class="fas fa-money-bill-wave"></i> Withdraw</button>
+            </div>
+            <div class="wallet-section-title">Quick Actions</div>
+            <div class="quick-action-card" onclick="window.navigateSub('history')">
+                <div class="qa-info"><div class="qa-icon"><i class="fas fa-chart-line"></i></div><div class="qa-text"><div>Transaction History</div><div>View all your transactions</div></div></div>
+                <i class="fas fa-chevron-right" style="color:#ccc;"></i>
+            </div>
+            <div class="wallet-section-title"><i class="fas fa-info-circle"></i> Learn and Support</div>
+            <div class="learn-list">
+                <div class="learn-item" onclick="window.openVideo('addMoney')"><div class="qa-info"><div class="li-icon"><i class="fas fa-gamepad"></i></div><div class="qa-text"><div>How to add money?</div><div>কিভাবে টাকা অ্যাড করবেন</div></div></div><i class="fas fa-chevron-right" style="color:#ccc;"></i></div>
+                <div class="learn-item" onclick="window.openVideo('howPlay')"><div class="qa-info"><div class="li-icon"><img src="https://cdn-icons-png.flaticon.com/512/3063/3063205.png" width="40" alt=""></div><div class="qa-text"><div>How to join a match?</div><div>কিভাবে ম্যাচে জয়েন করবেন</div></div></div><i class="fas fa-chevron-right" style="color:#ccc;"></i></div>
+                <div class="learn-item" onclick="window.openVideo('getRoom')"><div class="qa-info"><div class="li-icon"><img src="https://cdn-icons-png.flaticon.com/512/1256/1256650.png" width="40" alt=""></div><div class="qa-text"><div>How to get Room ID?</div><div>কিভাবে রুম আইডি পাবেন</div></div></div><i class="fas fa-chevron-right" style="color:#ccc;"></i></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="add-money-view" class="app-section">
+        <div class="back-nav" onclick="window.goBack()"><i class="fas fa-arrow-left"></i> Add Money</div>
+        <div id="bonus-banner" style="display:none;margin:12px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,#ff9800,#ff5722);color:#fff;"></div>
+        <div class="am-method-grid">
+            <div class="am-card active" id="tab-bkash" onclick="window.switchPayTab('bkash')"><i class="fas fa-check-circle am-check"></i><img src="https://i.ibb.co.com/qF1xD5xj/image-search-1769091253468.png" alt="bKash"><span>bKash</span></div>
+            <div class="am-card" id="tab-rocket" onclick="window.switchPayTab('rocket')"><i class="fas fa-check-circle am-check"></i><img src="https://i.ibb.co.com/MDt4TzDf/image-search-1769091463880.png" alt="Rocket"><span>Rocket</span></div>
+            <div class="am-card" id="tab-nagad" onclick="window.switchPayTab('nagad')"><i class="fas fa-check-circle am-check"></i><img src="https://i.ibb.co.com/4gmdTj1f/image-search-1769091285966.png" alt="Nagad"><span>Nagad</span></div>
+        </div>
+        <div class="am-content-container">
+            <div id="content-bkash" class="am-box bkash">
+                <div class="am-title">ট্রানজেকশন আইডি দিন</div>
+                <input type="text" id="trx-bkash" class="am-input" placeholder="ট্রানজেকশন আইডি দিন" autocapitalize="characters" autocomplete="off">
+                <ul class="am-list"><li>*247# ডায়াল করে আপনার BKASH মোবাইল মেনুতে যান অথবা BKASH অ্যাপে যান ।</li><li style="color:#FFEB3B;font-weight:bold;">Send Money/Make Payment - এ ক্লিক করুন ।</li><li>প্রাপক নম্বর হিসেবে নিচের এই নম্বরটি লিখুন</li></ul>
+                <div class="am-num-row"><span id="bkash-num-display">Loading...</span><span style="font-weight:400;color:white;font-size:12px;">(Send Money)</span><button class="am-copy-btn" onclick="window.copyToClipboard('bkash-num-display')"><i class="far fa-copy"></i> Copy</button></div>
+                <ul class="am-list" style="margin-top:10px;"><li>নিশ্চিত করতে এখন আপনার BKASH মোবাইল মেনু পিন লিখুন।</li><li>এখন উপরের বক্সে আপনার Transaction ID দিন আর নিচের VERIFY বাটনে ক্লিক করুন।</li></ul>
+            </div>
+            <div id="content-rocket" class="am-box rocket" style="display:none;">
+                <div class="am-title">ট্রানজেকশন আইডি দিন</div>
+                <input type="text" id="trx-rocket" class="am-input" placeholder="ট্রানজেকশন আইডি দিন" autocapitalize="characters" autocomplete="off">
+                <ul class="am-list"><li>*322# ডায়াল করে আপনার Rocket মোবাইল মেনুতে যান অথবা Rocket অ্যাপে যান ।</li><li style="color:#FFEB3B;font-weight:bold;">Send Money - এ ক্লিক করুন ।</li><li>প্রাপক নম্বর হিসেবে নিচের এই নম্বরটি লিখুন</li></ul>
+                <div class="am-num-row"><span id="rocket-num-display">Loading...</span><span style="font-weight:400;color:white;font-size:12px;">(Send Money)</span><button class="am-copy-btn" onclick="window.copyToClipboard('rocket-num-display')"><i class="far fa-copy"></i> Copy</button></div>
+                <ul class="am-list" style="margin-top:10px;"><li>নিশ্চিত করতে এখন আপনার Rocket মোবাইল মেনু পিন লিখুন।</li><li>এখন উপরের বক্সে আপনার Transaction ID দিন আর নিচের VERIFY বাটনে ক্লিক করুন।</li></ul>
+            </div>
+            <div id="content-nagad" class="am-box nagad" style="display:none;">
+                <div class="am-title">ট্রানজেকশন আইডি দিন</div>
+                <input type="text" id="trx-nagad" class="am-input" placeholder="ট্রানজেকশন আইডি দিন" autocapitalize="characters" autocomplete="off">
+                <ul class="am-list"><li>*167# ডায়াল করে আপনার NAGAD মোবাইল মেনুতে যান অথবা NAGAD অ্যাপে যান ।</li><li style="color:#FFEB3B;font-weight:bold;">Send Money - এ ক্লিক করুন ।</li><li>প্রাপক নম্বর হিসেবে নিচের এই নম্বরটি লিখুন</li></ul>
+                <div class="am-num-row"><span id="nagad-num-display">Loading...</span><span style="font-weight:400;color:white;font-size:12px;">(Send Money)</span><button class="am-copy-btn" onclick="window.copyToClipboard('nagad-num-display')"><i class="far fa-copy"></i> Copy</button></div>
+                <ul class="am-list" style="margin-top:10px;"><li>নিশ্চিত করতে এখন আপনার NAGAD মোবাইল মেনু পিন লিখুন।</li><li>এখন উপরের বক্সে আপনার Transaction ID দিন আর নিচের VERIFY বাটনে ক্লিক করুন।</li></ul>
+            </div>
+            <button class="am-verify-btn" onclick="window.triggerVerify()">VERIFY</button>
+        </div>
+    </section>
+
+    <section id="withdraw-view" class="app-section">
+        <div class="back-nav dark-mode" onclick="window.goBack()"><i class="fas fa-arrow-left"></i> Withdraw Money</div>
+        <div class="withdraw-new-container">
+            <div class="withdraw-balance-card"><div class="wb-icon"><img src="https://cdn-icons-png.flaticon.com/512/855/855279.png" alt=""></div><div class="wb-label">Available (Winning) Balance</div><div class="wb-amount">BDT <span id="withdraw-available">0</span></div></div>
+            <div class="withdraw-section-box">
+                <div class="wsb-title"><i class="fas fa-wallet"></i> Select Payment Method</div>
+                <div class="method-grid">
+                    <div class="method-card active" onclick="window.selectWithdrawMethod(this,'bKash')"><img src="https://i.ibb.co.com/qF1xD5xj/image-search-1769091253468.png" alt=""><span>bKash</span></div>
+                    <div class="method-card" onclick="window.selectWithdrawMethod(this,'Nagad')"><img src="https://i.ibb.co.com/4gmdTj1f/image-search-1769091285966.png" alt=""><span>Nagad</span></div>
+                    <div class="method-card" onclick="window.selectWithdrawMethod(this,'Rocket')"><img src="https://i.ibb.co.com/MDt4TzDf/image-search-1769091463880.png" alt=""><span>Rocket</span></div>
+                </div>
+                <input type="hidden" id="withdraw-method" value="bKash">
+            </div>
+            <div class="withdraw-section-box">
+                <div class="wsb-title"><i class="fas fa-file-invoice"></i> Withdrawal Details</div>
+                <div class="wd-input-group"><i class="fas fa-phone-alt wd-icon"></i><input type="tel" id="withdraw-number" class="wd-input" placeholder="Mobile Number" maxlength="14"></div>
+                <div class="wd-input-group"><i class="fas fa-coins wd-icon"></i><input type="number" id="withdraw-amount" class="wd-input" placeholder="Amount to Withdraw" inputmode="numeric"></div>
+                <div class="min-notice"><i class="fas fa-info-circle"></i> MINIMUM WITHDRAW 100 TK</div>
+                <button class="wd-submit-btn" onclick="window.submitWithdraw()">Withdraw Money</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="history-view" class="app-section"><div class="back-nav" onclick="window.goBack()"><i class="fas fa-arrow-left"></i> Transactions</div><div id="history-list" style="background:#f9f9f9;min-height:100vh;"></div></section>
+
+    <section id="rules-view" class="app-section" style="background:#fff;">
+        <div class="page-head"><div onclick="window.goBack()" style="cursor:pointer;width:40px;height:40px;display:flex;align-items:center;justify-content:center;"><i class="fas fa-chevron-left" style="color:#000;font-size:22px;"></i></div><div style="font-size:22px;font-weight:900;color:#000;">All Rules</div><div style="width:40px;"></div></div>
+        <div id="rules-tabs-container" style="display:flex;gap:10px;overflow-x:auto;padding:15px;background:#fff;border-bottom:1px solid #f0f0f0;-webkit-overflow-scrolling:touch;scrollbar-width:none;"></div>
+        <div id="rules-content" style="padding:20px 20px 40px;background:white;min-height:60vh;"></div>
+    </section>
+</main>
+
+<div class="tab-bar hidden" id="tab-bar-ref">
+    <div class="tab-item" onclick="window.showTab('shop')" id="nav-shop"><div class="tab-icon-box"><img src="https://img.icons8.com/?size=100&id=x5pyLTwajYMT&format=png&color=000000" alt=""></div><span>Shop</span></div>
+    <div class="tab-item active" onclick="window.showTab('home')" id="nav-home"><div class="tab-icon-box"><img src="https://img.icons8.com/?size=100&id=cdTzm4ndoVu4&format=png&color=000000" alt=""></div><span>Play</span></div>
+    <div class="tab-item" onclick="window.showTab('mymatches')" id="nav-mymatches"><div class="tab-icon-box"><img src="https://img.icons8.com/?size=100&id=qbPAZjbNRPIS&format=png&color=000000" alt=""></div><span>Matches</span></div>
+    <div class="tab-item" onclick="window.showTab('result')" id="nav-result"><div class="tab-icon-box"><img src="https://img.icons8.com/?size=100&id=MyHVj8kpSfdv&format=png&color=000000" alt=""></div><span>Result</span></div>
+    <div class="tab-item" onclick="window.showTab('profile')" id="nav-profile"><div class="tab-icon-box"><img src="https://img.icons8.com/?size=100&id=xyyjPRvu3CUP&format=png&color=000000" alt=""></div><span>Profile</span></div>
+</div>
+
+<div id="startup-modal" class="modal"><div class="startup-modal-box"><div style="font-weight:900;font-size:18px;margin-bottom:10px;">আসসালামু আলাইকুম 😍</div><div id="startup-popup-content" class="startup-content"></div><button class="startup-btn" onclick="document.getElementById('startup-modal').classList.remove('active')">Okay</button></div></div>
+
+<div id="prize-modal" class="modal"><div class="modal-box" style="overflow:visible;"><div style="position:relative;"><div class="popup-close-btn" onclick="document.getElementById('prize-modal').classList.remove('active')">X</div></div><div class="popup-header-yellow"><div class="popup-title">TOTAL WINPRIZE</div><div class="popup-subtitle" id="prize-modal-subtitle">Match Name</div></div><div class="popup-content" id="prize-list-content"></div></div></div>
+
+<div id="room-modal" class="modal"><div class="modal-box" style="overflow:visible;"><div style="position:relative;"><div class="popup-close-btn" onclick="document.getElementById('room-modal').classList.remove('active')">X</div></div><div class="popup-header-yellow"><div class="popup-title">ROOM DETAILS</div><div class="popup-subtitle">Match Room Information</div></div>
+<div class="popup-content">
+<div style="margin-bottom:15px;"><span style="font-size:12px;color:#888;">Room ID</span><br><span style="font-size:24px;font-weight:900;color:#333;" id="popup-room-id">--</span><button class="btn-copy" style="margin:5px auto;" onclick="window.copyToClipboard('popup-room-id')">COPY</button></div>
+<div><span style="font-size:12px;color:#888;">Password</span><br><span style="font-size:24px;font-weight:900;color:#333;" id="popup-room-pass">--</span><button class="btn-copy" style="margin:5px auto;" onclick="window.copyToClipboard('popup-room-pass')">COPY</button></div>
+</div></div></div>
+
+<div id="join-warning-modal" class="modal"><div class="modal-box" style="text-align:center;padding:30px;"><i class="fas fa-info-circle warning-popup-icon"></i><h3 style="margin-bottom:10px;">ম্যাচে জয়েন করুন</h3><p style="color:#666;font-size:14px;margin-bottom:20px;">আপনি এই ম্যাচে জয়েন করেননি</p><button class="warning-popup-btn" onclick="document.getElementById('join-warning-modal').classList.remove('active')">ঠিক আছে</button></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, onValue, push, update, get, remove, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, updatePassword, reauthenticateWithCredential, EmailAuthProvider, sendPasswordResetEmail, linkWithCredential } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyBCoxZWK-HVh1ph3AHGVr9hiu49O23kUAA",
+    authDomain: "booyah-arena-f0ed7.firebaseapp.com",
+    databaseURL: "https://booyah-arena-f0ed7-default-rtdb.firebaseio.com",
+    projectId: "booyah-arena-f0ed7",
+    storageBucket: "booyah-arena-f0ed7.firebasestorage.app",
+    messagingSenderId: "156991463926",
+    appId: "1:156991463926:web:648289824e1713930ce7d7"
+};
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const auth = getAuth(app);
+
+/* ===================== SETTINGS ===================== */
+const CLIENT_CREDITS_WINNINGS = false; // admin panel nijei winning add kore
+const TELEGRAM_OFFICIAL = "https://t.me/Booyah_Arena_OfficialR";
+const HOME = { v: 'tab', n: 'home' };
+const IS_APP = window.IS_APP;
+const AVATAR = window.AVATAR;
+const PLACEHOLDER = window.PLACEHOLDER;
+
+/* ===================== HELPERS ===================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nl = s => esc(s).replace(/\n/g, '<br>');
+const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
+const isUrl = u => /^https?:\/\//i.test(String(u || ''));
+const alertBox = (icon, title, text) => Swal.fire({ icon, title, text, confirmButtonText: 'ঠিক আছে' });
+function toggleLoader(show) { $('global-loader').classList.toggle('active', !!show); }
+function closeModals() { document.querySelectorAll('.modal.active').forEach(m => m.classList.remove('active')); }
+
+function normPhone(raw) {
+    let p = String(raw || '').replace(/\D/g, '');
+    if (p.startsWith('880') && p.length === 13) p = '0' + p.slice(3);
+    return p;
+}
+const validPhone = p => /^01[3-9]\d{8}$/.test(p);
+
+/* ===== DEVICE ID + FINGERPRINT + BAN ===== */
+const cleanKey = x => String(x || '').replace(/[.#$\[\]\/]/g, '_');
+const DEV = (() => {
+    let id = '';
+    try { id = localStorage.getItem('ba_dev') || ''; } catch (e) {}
+    if (!id) { const m = document.cookie.match(/(?:^|; )ba_dev=([^;]+)/); if (m) id = decodeURIComponent(m[1]); }
+    if (!id) id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    try { localStorage.setItem('ba_dev', id); } catch (e) {}
+    try { document.cookie = 'ba_dev=' + encodeURIComponent(id) + '; max-age=315360000; path=/; SameSite=Lax'; } catch (e) {}
+    return { id: cleanKey(id) };
+})();
+// Browser fingerprint (incognito / localStorage clear korleo ekii thake). Sudhu BAN er jonno, account limit e na.
+window.FP_READY = (async () => {
+    try {
+        const c = document.createElement('canvas'), x = c.getContext('2d');
+        x.textBaseline = 'top'; x.font = '14px Arial'; x.fillText('booyah-ban 🔥', 2, 2);
+        let gl = '';
+        try {
+            const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info');
+            gl = e ? g.getParameter(e.UNMASKED_VENDOR_WEBGL) + '|' + g.getParameter(e.UNMASKED_RENDERER_WEBGL) : '';
+        } catch (e) {}
+        let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
+        const s = [navigator.userAgent, (navigator.languages || []).join(','), screen.width + 'x' + screen.height + 'x' + screen.colorDepth + '@' + window.devicePixelRatio,
+            navigator.hardwareConcurrency, navigator.deviceMemory, navigator.maxTouchPoints, navigator.platform, tz, gl, c.toDataURL()].join('|');
+        const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+        window.FP = 'f' + [...new Uint8Array(h)].map(v => v.toString(16).padStart(2, '0')).join('').slice(0, 24);
+    } catch (e) {}
+})();
+// APK: Android ID (Sketchware: addJavascriptInterface(..., "Android") te getDeviceId() dite hobe)
+function androidId() {
+    try {
+        if (window.ANDROID_ID) return String(window.ANDROID_ID);
+        if (window.Android && typeof window.Android.getDeviceId === 'function') return String(window.Android.getDeviceId() || '');
+    } catch (e) {}
+    return '';
+}
+// "1 device = 1 account": APK te Android ID (strong). Browser e sudhu device-id (fingerprint na, karon ekoi model e hash mile jete pare)
+function devIdsLimit() {
+    const aid = androidId();
+    return [...new Set(aid ? [cleanKey('a' + aid), DEV.id] : [DEV.id])];
+}
+// ban er jonno: sob ID ekshathe (device-id + fingerprint + Android ID)
+function devIdsBan() {
+    const a = [DEV.id];
+    const aid = androidId(); if (aid) a.push(cleanKey('a' + aid));
+    if (window.FP) a.push(window.FP);
+    return [...new Set(a)];
+}
+function devIds() { return devIdsLimit(); }
+// Incognito / Private mode detect (best-effort)
+async function isPrivateMode() {
+    try {
+        const rfs = window.webkitRequestFileSystem || window.requestFileSystem;
+        if (rfs) { const ok = await new Promise(r => rfs(window.TEMPORARY, 1, () => r(true), () => r(false))); if (!ok) return true; }
+    } catch (e) {}
+    try {
+        if (/Firefox/i.test(navigator.userAgent) && window.indexedDB) {
+            const bad = await new Promise(r => { const q = indexedDB.open('ba_pm_test'); q.onerror = () => r(true); q.onsuccess = () => { try { q.result.close(); } catch (e) {} r(false); }; });
+            if (bad) return true;
+        }
+    } catch (e) {}
+    return false;
+}
+const encEmail = e => String(e || '').toLowerCase().replace(/\./g, ',');
+let referCfg = { on: false, owner: 0, friend: 0, min: 0 };
+
+async function banCheckAll(o) {
+    o = o || {};
+    try { await window.FP_READY; } catch (e) {}
+    const jobs = devIdsBan().map(id => get(ref(db, 'banned_devices/' + id)));
+    if (o.email) jobs.push(get(ref(db, 'banned_emails/' + encEmail(o.email))));
+    if (o.phone && validPhone(o.phone)) jobs.push(get(ref(db, 'banned_phones/' + o.phone)));
+    if (o.uid) jobs.push(get(ref(db, 'banned/' + o.uid)));
+    try {
+        const rs = await Promise.race([Promise.allSettled(jobs), new Promise(r => setTimeout(() => r([]), 5000))]);
+        for (const r of rs) if (r.status === 'fulfilled' && r.value.exists()) { const v = r.value.val(); return (v && typeof v === 'object') ? v : {}; }
+    } catch (e) {}
+    return null;
+}
+
+// 1 phone = 1 account, 1 device = 1 account
+async function checkRegistrationLimit(phone) {
+    try { await window.FP_READY; } catch (e) {}
+    try {
+        if ((await get(ref(db, 'phones/' + phone))).exists()) return 'এই মোবাইল নাম্বার দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট খোলা হয়েছে!';
+        for (const id of devIdsLimit()) {
+            if ((await get(ref(db, 'user_devices_by_device/' + id))).exists()) return 'এই ডিভাইস থেকে ইতিমধ্যে একটি অ্যাকাউন্ট খোলা হয়েছে! একাধিক অ্যাকাউন্ট খোলা যাবে না।';
+        }
+    } catch (e) {}
+    return null;
+}
+
+function showBan(b) {
+    const reason = (b && b.reason) ? b.reason : 'Free Fire e cheat/hack bebohar';
+    Swal.fire({
+        icon: 'error', title: 'অ্যাকাউন্ট ব্যান!',
+        allowOutsideClick: false, allowEscapeKey: false, allowEnterKey: false, showConfirmButton: false,
+        backdrop: 'rgba(0,0,0,0.95)',
+        html: 'আপনার এই অ্যাকাউন্ট <b>স্থায়ীভাবে ব্যান</b> করা হয়েছে।<br><br>কারণ: <b>' + esc(reason) + '</b><br><br>এই অ্যাকাউন্ট সহ কোনো অ্যাকাউন্টে এই ফোন থেকে আর লগইন করা বা নতুন অ্যাকাউন্ট খোলা যাবে না।'
+    });
+}
+function forceBan(b) { signOut(auth).catch(() => {}).finally(() => setTimeout(() => showBan(b), 400)); }
+
+/* ===== Deposit bonus ===== */
+function renderDepositBonus(d) {
+    const box = $('bonus-banner'); if (!box) return;
+    const tiers = d && d.deposit_bonus_enabled === true && d.deposit_bonus_tiers ? Object.values(d.deposit_bonus_tiers).filter(t => t && num(t.min) > 0 && num(t.bonus) > 0).sort((a, b) => num(a.min) - num(b.min)) : [];
+    if (!tiers.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    box.style.display = 'block';
+    box.innerHTML = '<div style="font-weight:900; font-size:14px; margin-bottom:6px;">🎁 Deposit Bonus Offer</div>' + tiers.map(t => '<div style="font-size:13px; padding:3px 0;">৳' + num(t.min) + ' Deposit করলে <b>৳' + num(t.bonus) + '</b> এক্সট্রা বোনাস</div>').join('');
+}
+
+const effStatus = m => (m.status === 'Upcoming' && num(m.timestamp) && num(m.timestamp) <= Date.now()) ? 'Ongoing' : m.status;
+const hasRoom = m => { const r = m && m.room_id ? String(m.room_id).trim() : ''; return r.length > 1 && r !== 'undefined'; };
+
+/* ===================== STATE ===================== */
+let currentUser = null, userData = {};
+let depositBal = 0, winningBal = 0, totalWinning = 0;
+let activeCategories = {}, rawMatches = [], rulesData = {};
+let allParticipants = {};
+let userJoinedMatches = [];
+let currentActiveCategory = null, joinMatchKey = null;
+let currentMatchDetailsKey = null, mdLiveTimerInterval = null;
+let currentPayMethod = 'bkash';
+let videoLinks = { addMoney: '', getRoom: '', howPlay: '' };
+let supportLink = TELEGRAM_OFFICIAL, shopLink = '';
+let unsubs = [], historyUnsub = null;
+let loaded = { cat: false, match: false, part: false };
+let regBusy = false, joining = false, crediting = false, claimsDone = false, withdrawing = false;
+let lbSynced = '';
+let prevRoom = {}, matchesFirst = true, prevTx = {}, txFirst = true;
+let curState = HOME;
+const creditingSet = new Set();
+
+/* ===================== IMAGES ===================== */
+function getCategoryImg(v) {
+    if (!v) return PLACEHOLDER;
+    const name = String(v.name || '').toUpperCase();
+    if (IS_APP) {
+        if (/\bBR\b|BATTLE|BERMUDA/.test(name)) return 'br.png';
+        if (/\bCS\b|CLASH/.test(name)) return 'cs.png';
+        if (/\bLW\b|LONE|1VS1/.test(name)) return 'lw.png';
+        return 'default.png';
+    }
+    return isUrl(v.img) ? v.img : PLACEHOLDER;
+}
+
+/* ===================== NAVIGATION ===================== */
+function navigate(st, replace) {
+    if (!st || !st.v) st = HOME;
+    const same = JSON.stringify(history.state) === JSON.stringify(st);
+    renderState(st);
+    try {
+        if (replace || same) history.replaceState(st, '');
+        else history.pushState(st, '');
+        sessionStorage.setItem('ba_state', JSON.stringify(st));
+    } catch (e) {}
+}
+
+window.addEventListener('popstate', e => {
+    if (!currentUser) return;
+    try { Swal.close(); } catch (x) {}
+    const st = (e.state && e.state.v) ? e.state : HOME;
+    renderState(st);
+    try { sessionStorage.setItem('ba_state', JSON.stringify(st)); } catch (x) {}
+});
+
+window.goBack = function () {
+    const cur = JSON.stringify(history.state);
+    history.back();
+    setTimeout(() => { if (JSON.stringify(history.state) === cur && currentUser) navigate(HOME, true); }, 250);
+};
+
+window.handleStepBack = function () {
+    if (document.querySelector('.modal.active')) { closeModals(); return true; }
+    if (curState && !(curState.v === 'tab' && curState.n === 'home')) { window.goBack(); return true; }
+    return false;
+};
+
+const SUB_MAP = {
+    'wallet': 'wallet-view', 'add-money': 'add-money-view', 'withdraw': 'withdraw-view',
+    'history': 'history-view', 'refer': 'refer-view', 'edit-profile': 'edit-profile-view', 'developer': 'developer-view'
+};
+
+function renderState(st) {
+    curState = st;
+    closeModals();
+    if (mdLiveTimerInterval && st.v !== 'md') { clearInterval(mdLiveTimerInterval); mdLiveTimerInterval = null; }
+    document.querySelectorAll('.app-section').forEach(e => e.classList.remove('active'));
+    document.querySelectorAll('.tab-item').forEach(e => e.classList.remove('active'));
+    let secId = 'tab-home-view';
+    let showTabBar = false;
+
+    switch (st.v) {
+        case 'tab': {
+            const n = ['shop', 'home', 'mymatches', 'result', 'profile'].includes(st.n) ? st.n : 'home';
+            secId = 'tab-' + n + '-view';
+            showTabBar = true;
+            const nav = $('nav-' + n); if (nav) nav.classList.add('active');
+            if (n === 'mymatches') loadMyMatches();
+            if (n === 'result') loadResults();
+            break;
+        }
+        case 'sub': {
+            secId = SUB_MAP[st.n] || 'tab-home-view';
+            if (!SUB_MAP[st.n]) { showTabBar = true; }
+            if (st.n === 'wallet') { $('withdraw-available-wallet').textContent = winningBal; $('deposit-available-wallet').textContent = depositBal; }
+            if (st.n === 'withdraw') $('withdraw-available').textContent = winningBal;
+            if (st.n === 'history') loadHistory();
+            if (st.n === 'refer') loadRefer();
+            if (st.n === 'edit-profile') fillEditProfile();
+            break;
+        }
+        case 'cat':
+            currentActiveCategory = st.id; secId = 'matches-view'; filterMatchTab(); break;
+        case 'md': {
+            const m = rawMatches.find(x => x.dbKey === st.key);
+            if (!m) return navigate(HOME, true);
+            currentMatchDetailsKey = st.key; secId = 'match-details-view'; renderMatchDetails(st.key, m); break;
+        }
+        case 'rd': {
+            const m = rawMatches.find(x => x.dbKey === st.key);
+            if (!m) return navigate(HOME, true);
+            secId = 'result-details-view'; renderResultDetails(st.key, m); break;
+        }
+        case 'join': {
+            const m = rawMatches.find(x => x.dbKey === st.key);
+            if (!m) return navigate(HOME, true);
+            joinMatchKey = st.key; secId = 'join-match-view'; setupJoinPage(m); break;
+        }
+        case 'rules': secId = 'rules-view'; loadAllRules(); break;
+        case 'lb': secId = 'leaderboard-view'; loadLeaderboard(); break;
+        default: secId = 'tab-home-view'; showTabBar = true; { const nav = $('nav-home'); if (nav) nav.classList.add('active'); }
+    }
+    const sec = $(secId); if (sec) sec.classList.add('active');
+    document.body.classList.toggle('sub-page', !showTabBar);
+    $('tab-bar-ref').classList.toggle('hidden', !showTabBar);
+    window.scrollTo(0, 0);
+}
+
+window.showTab = t => navigate({ v: 'tab', n: t });
+window.navigateSub = t => navigate({ v: 'sub', n: t });
+window.openCategory = id => navigate({ v: 'cat', id });
+window.openMatchDetails = key => navigate({ v: 'md', key });
+window.openResultDetails = key => navigate({ v: 'rd', key });
+window.openRulesPage = () => navigate({ v: 'rules' });
+window.openLeaderboard = () => navigate({ v: 'lb' });
+
+/* ===================== CLICK DELEGATION ===================== */
+document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const k = el.dataset.key;
+    switch (el.dataset.act) {
+        case 'detail': window.openMatchDetails(k); break;
+        case 'result': window.openResultDetails(k); break;
+        case 'join': window.prepJoin(k); break;
+        case 'room': window.checkRoom(k); break;
+        case 'prize': window.openPrizePool(k); break;
+        case 'cat': window.openCategory(k); break;
+        case 'banner': if (isUrl(el.dataset.link)) window.open(el.dataset.link, '_blank'); break;
+    }
+});
+
+/* ===================== INPUT FILTERS ===================== */
+(function () {
+    const u = $('reg-username');
+    u.addEventListener('input', () => { const v = u.value.replace(/[^A-Za-z0-9_]/g, ''); if (v !== u.value) u.value = v; });
+    u.addEventListener('keydown', e => { if (e.key === ' ') e.preventDefault(); });
+    u.addEventListener('paste', () => setTimeout(() => { u.value = u.value.replace(/[^A-Za-z0-9_]/g, ''); }, 0));
+    $('profile-avatar').src = AVATAR;
+})();
+
+/* ===================== PUBLIC SETTINGS ===================== */
+let slideIndex = 0, slideInterval = null, popupShown = false;
+onValue(ref(db, 'app_settings'), s => {
+    const d = s.val();
+    if (!d) return;
+    if (d.app_name) $('splash-app-name').textContent = d.app_name;
+    if (d.app_logo && isUrl(d.app_logo)) $('splash-logo').src = d.app_logo;
+    if (d.notice) $('dynamic-notice').textContent = d.notice;
+    if (d.bkash_number) $('bkash-num-display').textContent = d.bkash_number;
+    if (d.nagad_number) $('nagad-num-display').textContent = d.nagad_number;
+    if (d.rocket_number) $('rocket-num-display').textContent = d.rocket_number;
+    videoLinks.addMoney = d.how_to_add_money_link || '';
+    videoLinks.getRoom = d.how_to_get_room_id_link || '';
+    videoLinks.howPlay = d.how_to_play_link || '';
+    supportLink = d.support_link || TELEGRAM_OFFICIAL;
+    shopLink = d.shop_link || '';
+    referCfg = { on: d.refer_enabled === true, owner: num(d.refer_referrer_amount), friend: num(d.refer_friend_amount), min: num(d.refer_min_deposit) };
+    renderDepositBonus(d);
+    if (isUrl(d.apk_link)) { const a = $('apk-link'); if (a) a.href = d.apk_link; }
+    if (d.apk_bar_enabled === false) document.documentElement.classList.add('bar-closed');
+    if (d.show_popup && d.popup_text && !popupShown) {
+        popupShown = true;
+        $('startup-popup-content').innerHTML = nl(d.popup_text);
+        setTimeout(() => { if (currentUser) $('startup-modal').classList.add('active'); }, 1800);
+    }
+    if (d.banners) buildBanners(Object.values(d.banners));
+}, err => console.error('settings', err));
+
+function buildBanners(list) {
+    const w = $('banner-slider-wrapper'), dots = $('slider-dots');
+    w.innerHTML = ''; dots.innerHTML = '';
+    const banners = list.filter(b => b && isUrl(b.img));
+    banners.forEach((b, i) => {
+        const slide = document.createElement('div');
+        slide.className = 'slide';
+        if (isUrl(b.link)) { slide.dataset.act = 'banner'; slide.dataset.link = b.link; }
+        const img = document.createElement('img');
+        img.src = b.img; img.onerror = () => { img.onerror = null; img.src = PLACEHOLDER; };
+        slide.appendChild(img); w.appendChild(slide);
+        const dot = document.createElement('div'); dot.className = 'dot' + (i === 0 ? ' active' : ''); dots.appendChild(dot);
+    });
+    slideIndex = 0; w.style.transform = 'translateX(0)';
+    if (slideInterval) clearInterval(slideInterval);
+    if (banners.length > 1) {
+        slideInterval = setInterval(() => {
+            slideIndex = (slideIndex + 1) % banners.length;
+            w.style.transform = 'translateX(-' + (slideIndex * 100) + '%)';
+            dots.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === slideIndex));
+        }, 3000);
+    }
+}
+
+/* ===================== AUTH ===================== */
+let authChecking = '';
+(async () => {
+    // App/website khulei sobar age device ban check: login/register page ashar age-i popup
+    const b = await banCheckAll();
+    if (b) {
+        $('auth-view').style.display = 'none'; $('main-content').style.display = 'none';
+        const sp = $('app-splash'); if (sp) sp.style.display = 'none';
+        showBan(b); return;
+    }
+    onAuthStateChanged(auth, u => { if (!regBusy) handleAuth(u); });
+})();
+
+function handleAuth(u) {
+    if (!u) { authChecking = ''; teardownSession(); return; }
+    if (currentUser && currentUser.uid === u.uid) { currentUser = u; return; }
+    if (authChecking === u.uid) return;
+    authChecking = u.uid;
+    (async () => {
+        try {
+            const us = await get(ref(db, 'users/' + u.uid));
+            if (!us.exists()) {
+                await u.delete().catch(() => {}); await signOut(auth).catch(() => {});
+                authChecking = ''; toggleLoader(false); window.justLoggedIn = false;
+                return alertBox('warning', 'অ্যাকাউন্ট পাওয়া যায়নি', 'এই অ্যাকাউন্টে Booyah Arena এর কোনো প্রোফাইল নেই। আগে Register করুন।');
+            }
+            const ud = us.val() || {};
+            const b = ud.banned ? ud.banned : await banCheckAll({ uid: u.uid, email: u.email, phone: ud.phone });
+            if (b) { authChecking = ''; toggleLoader(false); return forceBan(typeof b === 'object' ? b : {}); }
+            authChecking = ''; currentUser = u; setupSession(u);
+        } catch (e) {
+            authChecking = ''; toggleLoader(false);
+            signOut(auth).catch(() => {});
+            alertBox('error', 'নেটওয়ার্ক সমস্যা', 'ইন্টারনেট চেক করে আবার লগইন করুন।');
+        }
+    })();
+}
+
+function setupSession(u) {
+    try { if (window.Android && typeof window.Android.oneSignalLogin === 'function') window.Android.oneSignalLogin(u.uid); } catch (e) {}   // APK native OneSignal
+    if (window.OneSignalDeferred) {
+        window.OneSignalDeferred.push(async function(OneSignal) { try { await OneSignal.login(u.uid); } catch (e) {} });
+    }
+    $('profile-name').textContent = u.displayName || 'User';
+    $('ep-name-display').textContent = u.displayName || 'User';
+    $('ep-email-display').textContent = u.email || '';
+    $('profile-avatar').src = u.photoURL || AVATAR;
+    $('auth-view').classList.remove('active');
+    $('main-content').style.display = 'block';
+    loaded = { cat: false, match: false, part: false };
+    matchesFirst = true; txFirst = true; prevRoom = {}; prevTx = {}; claimsDone = false; lbSynced = '';
+    startListeners(u);
+    window.FP_READY.then(() => devIdsBan().forEach(id => set(ref(db, 'user_devices/' + u.uid + '/' + id), Date.now()).catch(() => {})));
+    toggleLoader(true);
+    let fired = false;
+    const fire = () => {
+        if (fired) return; fired = true; clearInterval(iv);
+        let st = history.state;
+        if (!(st && st.v)) {
+            try {
+                const nav = performance.getEntriesByType('navigation')[0];
+                if (nav && nav.type === 'reload') st = JSON.parse(sessionStorage.getItem('ba_state'));
+            } catch (e) {}
+        }
+        toggleLoader(false);
+        navigate((st && st.v) ? st : HOME, true);
+        if (window.justLoggedIn) {
+            window.justLoggedIn = false;
+            setTimeout(() => {
+                Swal.fire({ icon: 'success', title: 'লগইন সফল!', text: 'BOOYAH ARENA-তে আপনাকে স্বাগতম!', confirmButtonText: 'ঠিক আছে', confirmButtonColor: '#4CAF50', timer: 2500 });
+            }, 500);
+        }
+    };
+    const iv = setInterval(() => { if (loaded.cat && loaded.match && loaded.part) fire(); }, 100);
+    setTimeout(fire, 3500);
+}
+
+function teardownSession() {
+    try { if (window.Android && typeof window.Android.oneSignalLogout === 'function') window.Android.oneSignalLogout(); } catch (e) {}
+    if (window.OneSignalDeferred) {
+        window.OneSignalDeferred.push(async function(OneSignal) { try { await OneSignal.logout(); } catch (e) {} });
+    }
+    unsubs.forEach(f => { try { f(); } catch (e) {} }); unsubs = [];
+    if (historyUnsub) { historyUnsub(); historyUnsub = null; }
+    currentUser = null; userData = {}; userJoinedMatches = []; allParticipants = {}; rawMatches = [];
+    depositBal = winningBal = totalWinning = 0;
+    closeModals(); try { Swal.close(); } catch (e) {}
+    $('main-content').style.display = 'none';
+    $('tab-bar-ref').classList.add('hidden');
+    $('auth-view').classList.add('active');
+    try { history.replaceState(null, ''); sessionStorage.removeItem('ba_state'); } catch (e) {}
+    toggleAuthMode('login');
+}
+
+function startListeners(u) {
+    const uid = u.uid;
+    const errFn = name => err => { console.error(name, err); };
+
+    unsubs.push(onValue(ref(db, 'banned/' + uid), s => { if (s.exists()) forceBan(s.val() && typeof s.val() === 'object' ? s.val() : {}); }, errFn('ban')));
+
+    unsubs.push(onValue(ref(db, 'categories'), s => {
+        activeCategories = s.val() || {};
+        const c = $('dynamic-category-list'); c.innerHTML = '';
+        Object.entries(activeCategories).forEach(([k, v]) => {
+            const card = document.createElement('div');
+            card.className = 'cat-card-new'; card.dataset.act = 'cat'; card.dataset.key = k;
+            card.innerHTML = '<img class="cat-card-img" onerror="imgFallback(this)"><div class="cat-card-info"><div class="cat-card-title"></div><div class="cat-card-count" id="count-' + esc(k) + '">0 matches found</div></div>';
+            card.querySelector('img').src = getCategoryImg(v);
+            card.querySelector('.cat-card-title').textContent = v.name || '';
+            c.appendChild(card);
+        });
+        updateCounts(); refreshLists(); loaded.cat = true;
+    }, err => { errFn('categories')(err); loaded.cat = true; }));
+
+    unsubs.push(onValue(ref(db, 'matches'), s => {
+        rawMatches = [];
+        const d = s.val();
+        if (d) Object.entries(d).forEach(([k, v]) => rawMatches.push({ dbKey: k, ...v }));
+        rawMatches.forEach(m => {
+            const room = m.room_id ? String(m.room_id) : '';
+            if (!matchesFirst && room.length > 1 && prevRoom[m.dbKey] !== room && userJoinedMatches.includes(m.dbKey)) {
+                Swal.fire({ icon: 'info', title: 'রুম আইডি এসেছে!', html: '<b>' + esc(m.title) + '</b><br>Room ID: <b>' + esc(room) + '</b><br>Password: <b>' + esc(m.room_pass || '--') + '</b>', confirmButtonText: 'ঠিক আছে' });
+            }
+            prevRoom[m.dbKey] = room;
+        });
+        matchesFirst = false;
+        updateCounts(); refreshLists(); loaded.match = true; creditWinnings();
+    }, err => { errFn('matches')(err); loaded.match = true; }));
+
+    unsubs.push(onValue(ref(db, 'match_participants'), s => {
+        allParticipants = s.val() || {};
+        calculateJoinedMatches(); refreshLists(); loaded.part = true; creditWinnings();
+    }, err => { errFn('participants')(err); loaded.part = true; }));
+
+    unsubs.push(onValue(ref(db, 'rules'), s => { rulesData = s.val() || {}; if (curState.v === 'rules') loadAllRules(); if (curState.v === 'md') refreshLists(); }, errFn('rules')));
+
+    unsubs.push(onValue(ref(db, 'users/' + uid), s => {
+        const d = s.val() || {};
+        userData = d;
+        if (d.banned) { forceBan(typeof d.banned === 'object' ? d.banned : {}); return; }
+        depositBal = num(d.deposit); winningBal = num(d.winning);
+        totalWinning = d.total_winning !== undefined ? num(d.total_winning) : winningBal;
+        $('profile-bal-total').textContent = depositBal + winningBal;
+        $('profile-bal-win').textContent = totalWinning;
+        $('wallet-balance-display').textContent = depositBal + winningBal;
+        $('withdraw-available').textContent = winningBal;
+        $('deposit-available-wallet').textContent = depositBal;
+        $('withdraw-available-wallet').textContent = winningBal;
+        $('profile-match-count').textContent = userJoinedMatches.length;
+        if (d.username) $('profile-name').textContent = d.username;
+        if (curState.v === 'sub' && curState.n === 'edit-profile') fillEditProfile();
+        ensureClaims(uid, d);
+        syncLeaderboard(uid, d);
+    }, errFn('user')));
+
+    unsubs.push(onValue(ref(db, 'user_notifications/' + uid), s => {
+        const data = s.val();
+        if (!data) return;
+        Object.entries(data).forEach(([key, n]) => {
+            if (n && !n.seen) {
+                setTimeout(() => {
+                    let icon = 'info';
+                    if (n.type === 'deposit_reject') icon = 'error';
+                    if (n.type === 'withdraw_reject') icon = 'warning';
+                    Swal.fire({ icon, title: n.title || 'Notification', text: n.message || '', confirmButtonText: 'ঠিক আছে' })
+                        .then(() => set(ref(db, 'user_notifications/' + uid + '/' + key + '/seen'), true).catch(() => {}));
+                }, 800);
+            }
+        });
+    }, errFn('notifs')));
+
+    unsubs.push(onValue(ref(db, 'transactions/' + uid), s => {
+        const d = s.val() || {};
+        Object.entries(d).forEach(([k, t]) => {
+            const st = String((t && t.status) || '');
+            if (!txFirst && prevTx[k] === 'Pending' && st && st !== 'Pending' && !/reject|cancel|fail/i.test(st) && /Deposit|Withdraw/i.test(t.type || '')) {
+                const dep = /Deposit/i.test(t.type);
+                Swal.fire({ icon: 'success', title: dep ? 'Deposit সফল!' : 'Withdraw সফল!', text: '৳' + num(t.amount) + (dep ? ' আপনার ওয়ালেটে যোগ হয়েছে।' : ' আপনার নাম্বারে পাঠানো হয়েছে।'), confirmButtonText: 'ঠিক আছে' });
+            }
+            prevTx[k] = st;
+        });
+        txFirst = false;
+    }, errFn('tx')));
+}
+
+/* username / phone unique index */
+async function claim(path, uid) {
+    const r = await runTransaction(ref(db, path), cur => (cur === null || cur === uid) ? uid : undefined);
+    return !!(r.committed || r.snapshot.val() === uid);
+}
+async function ensureClaims(uid, d) {
+    if (claimsDone || !d || !d.username) return;
+    claimsDone = true;
+    try {
+        await claim('usernames/' + String(d.username).toLowerCase(), uid);
+        const p = normPhone(d.phone); if (validPhone(p)) await claim('phones/' + p, uid);
+    } catch (e) { console.warn('claims', e); }
+}
+function syncLeaderboard(uid, d) {
+    if (d.total_winning === undefined) return;
+    const name = d.username || (currentUser && currentUser.displayName) || '';
+    if (!name) return;
+    const key = name + '|' + totalWinning;
+    if (key === lbSynced) return;
+    lbSynced = key;
+    set(ref(db, 'leaderboard/' + uid), { name, total: totalWinning }).catch(() => {});
+}
+
+/* ===================== LOGIN / REGISTER ===================== */
+window.togglePassVisibility = function (inputId, icon) {
+    const inp = $(inputId); if (!inp) return;
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    icon.classList.toggle('fa-eye', show); icon.classList.toggle('fa-eye-slash', !show);
+};
+
+window.toggleAuthMode = function (mode) {
+    if (mode !== 'register' && gUser) cancelGoogleReg();
+    ['login', 'register', 'forgot'].forEach(m => { const el = $(m + '-container'); if (el) el.style.display = (m === mode) ? 'flex' : 'none'; });
+    if (mode === 'forgot') { const e = $('login-email').value; if (e) $('forgot-email').value = e; }
+};
+
+const googleMode = () => false;   // Google chooser bondho: email keyboard diye likhte hobe
+let gUser = null, googleBusy = false;
+
+function nativeGoogle() {
+    return new Promise((res, rej) => {
+        window.onNativeGoogleToken = async idToken => { try { res((await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))).user); } catch (e) { rej(e); } };
+        window.onNativeGoogleError = m => rej({ message: m || 'Google login ব্যর্থ' });
+        try { window.Android.googleSignIn(); } catch (e) { rej(e); }
+    });
+}
+const GOOGLE_WEB_CLIENT_ID = '156991463926-ao1mrb39qpq1q12gj377qfdtiv1c095d.apps.googleusercontent.com';
+function gisToken() {
+    return new Promise((res, rej) => {
+        const go = () => {
+            try {
+                google.accounts.id.initialize({ client_id: GOOGLE_WEB_CLIENT_ID, callback: r => res(r.credential), cancel_on_tap_outside: false });
+                google.accounts.id.prompt(n => {
+                    if (n.isNotDisplayed() || n.isSkippedMoment()) rej({ code: 'gis/unavailable' });
+                    else if (n.isDismissedMoment()) rej({ code: 'auth/popup-closed-by-user' });
+                });
+                setTimeout(() => rej({ code: 'auth/popup-closed-by-user' }), 60000);
+            } catch (e) { rej({ code: 'gis/unavailable' }); }
+        };
+        if (window.google && google.accounts && google.accounts.id) return go();
+        const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+        sc.onload = go; sc.onerror = () => rej({ code: 'gis/unavailable' });
+        document.head.appendChild(sc);
+    });
+}
+async function googleSignIn() {
+    if (window.IS_APP) return nativeGoogle();
+    if (GOOGLE_WEB_CLIENT_ID) {
+        try {
+            toggleLoader(false);
+            const t = await gisToken();
+            toggleLoader(true);
+            return (await signInWithCredential(auth, GoogleAuthProvider.credential(t))).user;
+        } catch (e) { if (!e || e.code !== 'gis/unavailable') throw e; toggleLoader(true); }
+    }
+    const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+    return signInWithPopup(auth, p).then(c => c.user);
+}
+function googleErrMsg(err) {
+    const c = err && err.code;
+    if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return '';
+    if (c === 'auth/popup-blocked') return 'পপআপ ব্লক হয়েছে। ব্রাউজারে পপআপ Allow করে আবার চেষ্টা করুন।';
+    if (c === 'auth/unauthorized-domain') return 'এই ডোমেইন Firebase এ Authorized নয়। Admin কে জানান।';
+    if (c === 'auth/operation-not-allowed') return 'Google Sign-in চালু করা নেই। Admin কে জানান।';
+    return (err && err.message) || 'Google দিয়ে সাইন ইন করা যায়নি।';
+}
+async function dropUser(u) { try { if (u) await u.delete(); } catch (e) {} try { await signOut(auth); } catch (e) {} }
+async function cancelGoogleReg() {
+    if (!gUser) return;
+    const u = gUser; gUser = null; regBusy = false;
+    const el = $('reg-email'); if (el && googleMode()) el.value = '';
+    await dropUser(u);
+}
+window.pickGoogleEmail = async function () {
+    if (!googleMode() || googleBusy) return;
+    googleBusy = true; toggleLoader(true);
+    try {
+        await cancelGoogleReg();
+        regBusy = true;
+        const user = await googleSignIn();
+        const us = await get(ref(db, 'users/' + user.uid));
+        if (us.exists()) {
+            regBusy = false; googleBusy = false; toggleLoader(false);
+            window.justLoggedIn = true; handleAuth(user); return;
+        }
+        const bb = await banCheckAll({ email: user.email });
+        if (bb) { await dropUser(user); regBusy = false; googleBusy = false; toggleLoader(false); return showBan(bb); }
+        gUser = user; $('reg-email').value = user.email || '';
+    } catch (err) {
+        regBusy = false; gUser = null;
+        const m = googleErrMsg(err); if (m) alertBox('error', 'Google Sign-in', m);
+    }
+    googleBusy = false; toggleLoader(false);
+};
+window.googleLogin = async function () {
+    if (googleBusy || !googleMode()) return;
+    if (!$('login-terms').checked) return alertBox('warning', 'Terms', 'Terms and Conditions এ সম্মতি দিন।');
+    const bd = await banCheckAll(); if (bd) return showBan(bd);
+    googleBusy = true; toggleLoader(true); window.justLoggedIn = true;
+    try { await googleSignIn(); }
+    catch (err) { window.justLoggedIn = false; toggleLoader(false); const m = googleErrMsg(err); if (m) alertBox('error', 'Google Sign-in', m); }
+    googleBusy = false;
+};
+function applyAuthMode() {
+    const g = googleMode();
+    const em = $('reg-email');
+    if (em) {
+        if (g) { em.readOnly = true; em.setAttribute('inputmode', 'none'); em.placeholder = 'ট্যাপ করে আপনার Google ইমেইল সিলেক্ট করুন'; em.onpaste = e => e.preventDefault(); em.ondrop = e => e.preventDefault(); em.oncut = e => e.preventDefault(); em.onclick = () => window.pickGoogleEmail(); em.onfocus = () => em.blur(); }
+        else { em.readOnly = false; em.removeAttribute('inputmode'); em.placeholder = 'Email Address'; em.onclick = null; em.onfocus = null; em.onpaste = null; }
+    }
+    const pg = $('reg-pass-group'); if (pg) pg.style.display = '';
+    const lg = $('login-google-btn'); if (lg) lg.style.display = g ? '' : 'none';
+}
+applyAuthMode();
+
+window.emailLogin = async function () {
+    const e = $('login-email').value.trim(), p = $('login-pass').value;
+    if (!e || !p) return alertBox('warning', 'ফিল্ড পূরণ করুন', 'ইমেইল এবং পাসওয়ার্ড দুটিই লিখুন!');
+    if (!$('login-terms').checked) return alertBox('warning', 'Terms', 'Terms and Conditions এ সম্মতি দিন।');
+    toggleLoader(true);
+    const b = await banCheckAll({ email: e });
+    if (b) { toggleLoader(false); return showBan(b); }
+    window.justLoggedIn = true;
+    signInWithEmailAndPassword(auth, e, p).catch(err => {
+        window.justLoggedIn = false;
+        toggleLoader(false);
+        let msg = err.message;
+        if (['auth/user-not-found', 'auth/wrong-password', 'auth/invalid-credential'].includes(err.code)) msg = 'ভুল ইমেইল বা পাসওয়ার্ড দিয়েছেন। আবার চেষ্টা করুন!';
+        else if (err.code === 'auth/invalid-email') msg = 'সঠিক ইমেইল ঠিকানা দিন!';
+        else if (err.code === 'auth/too-many-requests') msg = 'অনেকবার চেষ্টা করেছেন। একটু পরে আবার চেষ্টা করুন।';
+        alertBox('error', 'লগইন ব্যর্থ!', msg);
+    });
+};
+
+window.emailRegister = async function () {
+    const typed = !googleMode();
+    const username = $('reg-username').value.replace(/[^A-Za-z0-9_]/g, '').toLowerCase();
+    $('reg-username').value = username;
+    const e = typed ? $('reg-email').value.trim() : ((gUser && gUser.email) || '');
+    const phone = normPhone($('reg-phone').value);
+    const p = $('reg-pass').value;
+    const promo = $('reg-promo').value.replace(/[^A-Za-z0-9_]/g, '').toLowerCase();
+
+    if (!typed && !gUser) return alertBox('warning', 'ইমেইল সিলেক্ট করুন', 'ইমেইল বক্সে ট্যাপ করে আপনার Google অ্যাকাউন্ট সিলেক্ট করুন।');
+    if (!username || !e || !phone || !p) return alertBox('warning', 'তথ্য দিন', 'দয়া করে সকল ফিল্ড পূরণ করুন!');
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) return alertBox('warning', 'ভুল ইউজারনেম', 'ইউজারনেম ৩-২০ অক্ষর হতে হবে। শুধু ইংরেজি অক্ষর, সংখ্যা ও _ ব্যবহার করুন (স্পেস নয়)।');
+    if (!validPhone(phone)) return alertBox('warning', 'ভুল মোবাইল নম্বর', 'সঠিক ১১ ডিজিটের নম্বর দিন (01XXXXXXXXX)।');
+    if (p.length < 6) return alertBox('warning', 'দুর্বল পাসওয়ার্ড', 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে!');
+    if (promo && promo === username) return alertBox('warning', 'ভুল Refer Code', 'নিজের ইউজারনেম Refer Code হিসেবে দেওয়া যাবে না।');
+    if (!$('reg-terms').checked) return alertBox('warning', 'Terms', 'Terms and Conditions এ সম্মতি দিন।');
+    if (await isPrivateMode()) return alertBox('warning', 'Incognito / Private Mode', 'Incognito বা Private mode এ অ্যাকাউন্ট খোলা যাবে না। সাধারণ ব্রাউজার বা অ্যাপ ব্যবহার করুন।');
+
+    toggleLoader(true);
+    // ban check: email + phone + device (ban kora phone/email/device e notun account khola jabe na)
+    const bb = await banCheckAll({ email: e, phone });
+    if (bb) { toggleLoader(false); await cancelGoogleReg(); return showBan(bb); }
+
+    regBusy = true;
+    let user = null, createdHere = false, gotUser = false, gotPhone = false;
+    try {
+        if (typed) { user = (await createUserWithEmailAndPassword(auth, e, p)).user; createdHere = true; } else { user = gUser; await linkWithCredential(user, EmailAuthProvider.credential(e, p)); }
+        const uid = user.uid;
+
+        // 1 phone = 1 account, 1 device = 1 account: age account khola hoyeche kina check
+        const limitMsg = await checkRegistrationLimit(phone);
+        if (limitMsg) throw { code: 'app/limit', message: limitMsg };
+
+        let refUid = '';
+        if (promo) { const rs = await get(ref(db, 'usernames/' + promo)); if (!rs.exists() || rs.val() === uid) throw { code: 'app/bad-ref' }; refUid = rs.val(); }
+
+        gotUser = await claim('usernames/' + username, uid);
+        if (!gotUser) throw { code: 'app/username-taken' };
+        gotPhone = await claim('phones/' + phone, uid);
+        if (!gotPhone) throw { code: 'app/phone-taken' };
+
+        await updateProfile(user, { displayName: username });
+        await set(ref(db, 'users/' + uid), Object.assign({
+            username, email: e, phone, deposit: 0, winning: 0, total_winning: 0, usedPromo: promo || '', createdAt: Date.now()
+        }, refUid ? { referredBy: refUid } : {}));
+        for (const id of devIdsLimit()) await set(ref(db, 'user_devices_by_device/' + id), uid).catch(() => {});
+        try { await window.FP_READY; } catch (x) {}
+        for (const id of devIdsBan()) set(ref(db, 'user_devices/' + uid + '/' + id), Date.now()).catch(() => {});
+        if (refUid) await set(ref(db, 'referrals/' + refUid + '/' + uid), { name: username, at: Date.now(), rewarded: false }).catch(() => {});
+
+        gUser = null; regBusy = false; toggleLoader(false);
+        handleAuth(auth.currentUser);
+        Swal.fire({ icon: 'success', title: 'রেজিস্ট্রেশন সম্পন্ন!', text: 'আপনার অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।' });
+    } catch (err) {
+        try {
+            if (gotUser) await remove(ref(db, 'usernames/' + username)).catch(() => {});
+            if (gotPhone) await remove(ref(db, 'phones/' + phone)).catch(() => {});
+            if (user) { await user.delete().catch(() => signOut(auth)); }
+        } catch (x) {}
+        gUser = null; regBusy = false; toggleLoader(false);
+        if (!typed) { const el = $('reg-email'); if (el) el.value = ''; }
+
+        let msg = err.message || 'কিছু একটা সমস্যা হয়েছে।';
+        if (err.code === 'auth/email-already-in-use') msg = 'এই ইমেইলটি ইতিমধ্যে ব্যবহৃত হয়েছে! অন্য ইমেইল দিন।';
+        else if (err.code === 'auth/invalid-email') msg = 'সঠিক ইমেইল ফরম্যাট লিখুন!';
+        else if (err.code === 'app/username-taken') msg = 'এই ইউজারনেমটি আগেই নেওয়া হয়েছে। অন্য নাম দিন।';
+        else if (err.code === 'app/phone-taken') msg = 'এই মোবাইল নম্বর দিয়ে আগেই অ্যাকাউন্ট খোলা হয়েছে।';
+        else if (err.code === 'app/bad-ref') msg = 'এই রেফার কোডটি সঠিক নয়।';
+        else if (/PERMISSION_DENIED/i.test(msg)) msg = 'Database permission সমস্যা। Admin কে জানান।';
+        alertBox('error', 'রেজিস্ট্রেশন ব্যর্থ!', msg);
+    }
+};
+
+window.sendResetEmail = async function () {
+    const email = $('forgot-email').value.trim();
+    if (!email) return alertBox('warning', 'ইমেইল দিন', 'দয়া করে আপনার অ্যাকাউন্টের সঠিক ইমেইল লিখুন!');
+    toggleLoader(true);
+    try {
+        await sendPasswordResetEmail(auth, email);
+        toggleLoader(false);
+        Swal.fire({ icon: 'success', title: 'লিংক পাঠানো হয়েছে!', text: 'আপনার ইমেইলে রিসেট লিংক পাঠানো হয়েছে। Inbox এবং Spam ফোল্ডার চেক করুন।', confirmButtonText: 'লগইনে ফিরে যান' }).then(() => window.toggleAuthMode('login'));
+    } catch (error) {
+        toggleLoader(false);
+        let msg = error.message;
+        if (error.code === 'auth/user-not-found') msg = 'এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি!';
+        else if (error.code === 'auth/invalid-email') msg = 'ভুল ইমেইল ফরম্যাট দিয়েছেন!';
+        alertBox('error', 'ব্যর্থ হয়েছে', msg);
+    }
+};
+
+window.handleLogout = function () {
+    Swal.fire({ title: 'Logout?', text: 'Are you sure you want to logout?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#3085d6', cancelButtonColor: '#d33', confirmButtonText: 'Yes' })
+        .then(r => { if (r.isConfirmed) signOut(auth); });
+};
+
+/* ===================== PROFILE ===================== */
+function fillEditProfile() {
+    $('ep-username').value = userData.username || (currentUser && currentUser.displayName) || '';
+    $('ep-email').value = (currentUser && currentUser.email) || '';
+    if (document.activeElement !== $('ep-phone')) $('ep-phone').value = userData.phone || '';
+}
+
+window.saveProfile = async function () {
+    if (!currentUser) return;
+    const uid = currentUser.uid;
+    const curP = $('ep-pass-cur').value, newP = $('ep-pass-new').value, conP = $('ep-pass-con').value;
+    const phone = normPhone($('ep-phone').value);
+    const oldPhone = normPhone(userData.phone);
+    toggleLoader(true);
+    try {
+        if (phone && phone !== oldPhone) {
+            if (!validPhone(phone)) { toggleLoader(false); return alertBox('warning', 'ভুল নম্বর', 'সঠিক ১১ ডিজিটের নম্বর দিন।'); }
+            const bp = await banCheckAll({ phone });
+            if (bp) { toggleLoader(false); return alertBox('error', 'নম্বর ব্লক', 'এই নম্বরটি ব্যবহার করা যাবে না।'); }
+            const ok = await claim('phones/' + phone, uid);
+            if (!ok) { toggleLoader(false); return alertBox('error', 'নম্বর ব্যবহৃত', 'এই নম্বর দিয়ে আগেই অন্য অ্যাকাউন্ট আছে।'); }
+            await set(ref(db, 'users/' + uid + '/phone'), phone);
+            if (validPhone(oldPhone)) remove(ref(db, 'phones/' + oldPhone)).catch(() => {});
+        }
+        if (newP) {
+            if (newP.length < 6) { toggleLoader(false); return alertBox('warning', 'দুর্বল পাসওয়ার্ড', 'কমপক্ষে ৬ অক্ষর দিন।'); }
+            if (newP !== conP) { toggleLoader(false); return alertBox('warning', 'পাসওয়ার্ড মেলেনি', 'নতুন পাসওয়ার্ড দুটি মিলছে না!'); }
+            if (!curP) { toggleLoader(false); return alertBox('warning', 'পাসওয়ার্ড প্রয়োজন', 'বর্তমান পাসওয়ার্ডটি লিখুন।'); }
+            const cred = EmailAuthProvider.credential(currentUser.email, curP);
+            await reauthenticateWithCredential(currentUser, cred);
+            await updatePassword(currentUser, newP);
+        }
+        toggleLoader(false);
+        ['ep-pass-cur', 'ep-pass-new', 'ep-pass-con'].forEach(id => $(id).value = '');
+        Swal.fire({ icon: 'success', title: 'Success', text: 'প্রোফাইল আপডেট হয়েছে!' });
+    } catch (e) {
+        toggleLoader(false);
+        let msg = e.message;
+        if (e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') msg = 'বর্তমান পাসওয়ার্ড ভুল।';
+        alertBox('error', 'Error', msg);
+    }
+};
+
+/* ===================== MATCH LISTS ===================== */
+function calculateJoinedMatches() {
+    userJoinedMatches = [];
+    if (currentUser) {
+        Object.keys(allParticipants || {}).forEach(mk => {
+            const parts = Object.values(allParticipants[mk] || {});
+            if (parts.some(p => p && p.joinedBy === currentUser.uid)) userJoinedMatches.push(mk);
+        });
+    }
+    $('profile-match-count').textContent = userJoinedMatches.length;
+}
+
+function updateCounts() {
+    Object.keys(activeCategories).forEach(k => {
+        const n = rawMatches.filter(m => m.categoryId === k && m.status !== 'Finished').length;
+        const el = document.getElementById('count-' + k);
+        if (el) el.textContent = n + ' matches found';
+    });
+}
+
+function refreshLists() {
+    const v = curState && curState.v;
+    if (v === 'cat') filterMatchTab();
+    else if (v === 'tab') {
+        if (curState.n === 'mymatches') loadMyMatches();
+        if (curState.n === 'result') loadResults();
+    } else if (v === 'md') {
+        const m = rawMatches.find(x => x.dbKey === curState.key);
+        if (m) renderMatchDetails(curState.key, m);
+    }
+}
+
+function filterMatchTab() {
+    const c = $('matches-container'); c.innerHTML = '';
+    const m = rawMatches.filter(x => x.categoryId === currentActiveCategory);
+    const order = { 'Upcoming': 1, 'Ongoing': 2, 'Finished': 3 };
+    m.sort((a, b) => (order[effStatus(a)] || 99) - (order[effStatus(b)] || 99));
+    if (!m.length) { c.innerHTML = "<div class='empty-msg'>No Matches Found</div>"; return; }
+    c.innerHTML = m.map(x => matchCardHTML(x, x.status === 'Finished' ? 'result' : 'play')).join('');
+}
+function loadMyMatches() {
+    const c = $('mymatches-container');
+    if (!currentUser) { c.innerHTML = "<div class='empty-msg'>Login to see matches</div>"; return; }
+    const m = rawMatches.filter(x => userJoinedMatches.includes(x.dbKey));
+    c.innerHTML = m.length ? m.map(x => matchCardHTML(x, 'joined')).join('') : "<div class='empty-msg'>No joined matches</div>";
+}
+function loadResults() {
+    const c = $('result-container');
+    const m = rawMatches.filter(x => x.status === 'Finished');
+    c.innerHTML = m.length ? m.map(x => matchCardHTML(x, 'result')).join('') : "<div class='empty-msg'>No results yet</div>";
+}
+
+function matchCardHTML(m, type) {
+    const joined = num(m.joined), total = num(m.total) || 48;
+    const perc = Math.min(joined / total * 100, 100);
+    const key = esc(m.dbKey);
+    const isJoined = userJoinedMatches.includes(m.dbKey);
+    const catImg = getCategoryImg(activeCategories[m.categoryId]);
+    let btn;
+    if (type === 'result') btn = '<button class="btn-join-main" data-act="result" data-key="' + key + '">RESULT</button>';
+    else if (isJoined || type === 'joined') btn = '<button class="btn-join-main disabled">JOINED</button>';
+    else if (hasRoom(m)) btn = '<button class="btn-join-main disabled">CLOSED</button>';
+    else if (effStatus(m) === 'Ongoing') btn = '<button class="btn-join-main disabled">STARTED</button>';
+    else if (joined >= total) btn = '<button class="btn-join-main disabled">FULL</button>';
+    else btn = '<button class="btn-join-main" data-act="join" data-key="' + key + '">Join</button>';
+
+    return `
+    <div class="match-card" data-act="${type === 'result' ? 'result' : 'detail'}" data-key="${key}">
+        <div class="mc-header">
+            <img src="${esc(catImg)}" class="mc-thumb" onerror="imgFallback(this)">
+            <div class="mc-header-info">
+                <div class="mc-title-row">${esc(m.title)} | Mobile | Regular</div>
+                <div class="mc-date-row">${esc(m.time)}</div>
+            </div>
+        </div>
+        <div class="mc-stats-grid">
+            <div class="mc-stat-box"><div class="mc-stat-label">WIN PRIZE</div><div class="mc-stat-value">${esc(m.total_prize)} TK</div></div>
+            <div class="mc-stat-box"><div class="mc-stat-label">ENTRY TYPE</div><div class="mc-stat-value">${esc(m.type)}</div></div>
+            <div class="mc-stat-box"><div class="mc-stat-label">ENTRY FEE</div><div class="mc-stat-value">${esc(m.entry)} TK</div></div>
+            <div class="mc-stat-box"><div class="mc-stat-label">PER KILL</div><div class="mc-stat-value">${esc(m.per_kill)} TK</div></div>
+            <div class="mc-stat-box"><div class="mc-stat-label">MAP</div><div class="mc-stat-value">${esc(m.map)}</div></div>
+            <div class="mc-stat-box"><div class="mc-stat-label">VERSION</div><div class="mc-stat-value">MOBILE</div></div>
+        </div>
+        ${type !== 'result' ? `
+        <div class="mc-join-row">
+            <div class="mc-progress-wrapper">
+                <div class="mc-prog-bar"><div class="mc-prog-fill" style="width:${perc}%"></div></div>
+                <div class="mc-spots-info"><span>Only ${Math.max(0, total - joined)} spots are left</span><span>${joined}/${total}</span></div>
+            </div>
+            ${btn}
+        </div>` : ''}
+        <div class="mc-details-row">
+            <div class="btn-details" data-act="room" data-key="${key}"><i class="fas fa-key"></i> Room Details <i class="fas fa-chevron-down"></i></div>
+            ${type !== 'result' ? `<div class="btn-details" data-act="prize" data-key="${key}"><i class="fas fa-trophy"></i> Prize Details <i class="fas fa-chevron-down"></i></div>` : ''}
+        </div>
+        ${type !== 'result' ? `<div class="mc-footer-timer match-countdown" data-time="${num(m.timestamp)}"><i class="far fa-clock"></i> STARTS IN - Loading...</div>` : ''}
+    </div>`;
+}
+
+function fmtCountdown(diff) {
+    const h = Math.floor(diff / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
+    return h + 'h:' + m + 'm:' + s + 's';
+}
+setInterval(() => {
+    document.querySelectorAll('.match-countdown').forEach(e => {
+        const t = parseInt(e.dataset.time);
+        if (!t) { e.textContent = ''; return; }
+        const diff = t - Date.now();
+        e.textContent = diff < 0 ? 'Match Started' : 'Starts In: ' + fmtCountdown(diff);
+    });
+}, 1000);
+setInterval(() => { if (currentUser) refreshLists(); }, 30000);
+
+/* ===================== MATCH DETAILS ===================== */
+function renderMatchDetails(key, m) {
+    $('md-title').textContent = m.title || 'Match';
+    $('md-type').textContent = m.type || '-';
+    $('md-version').textContent = m.version || 'MOBILE';
+    $('md-map').textContent = m.map || '-';
+    $('md-entry').textContent = (m.entry || 0) + ' TK';
+    $('md-schedule').textContent = m.time || '-';
+    $('md-prize').textContent = (m.total_prize || 0) + ' TK';
+    $('md-perkill').textContent = (m.per_kill || 0) + ' TK';
+
+    const timerEl = $('md-timer');
+    const t = parseInt(m.timestamp) || 0;
+    if (mdLiveTimerInterval) clearInterval(mdLiveTimerInterval);
+    const tick = () => {
+        if (!t) { timerEl.textContent = ''; return; }
+        const diff = t - Date.now();
+        if (diff < 0) { timerEl.innerHTML = '<i class="fas fa-hourglass-end"></i> MATCH STARTED'; timerEl.style.background = '#D32F2F'; }
+        else { timerEl.innerHTML = '<i class="far fa-clock"></i> STARTS IN - ' + fmtCountdown(diff); timerEl.style.background = '#388E3C'; }
+    };
+    tick(); mdLiveTimerInterval = setInterval(tick, 1000);
+
+    const roomId = m.room_id ? String(m.room_id) : '';
+    const joined = userJoinedMatches.includes(key);
+    const notice = $('md-room-notice'), box = $('md-room-details');
+    if (!joined) {
+        notice.style.display = 'block'; notice.textContent = '🔒 ম্যাচে জয়েন করলে রুম আইডি দেখতে পারবেন।'; box.style.display = 'none';
+    } else if (roomId.length > 1 && roomId !== 'undefined') {
+        notice.style.display = 'none'; box.style.display = 'block';
+        $('md-room-id').textContent = roomId; $('md-room-pass').textContent = m.room_pass || '--';
+    } else {
+        notice.style.display = 'block';
+        notice.textContent = '🔒 Room ID এবং Password Admin এখনো দেয়নি।';
+        box.style.display = 'none';
+    }
+
+    const rules = Object.values(rulesData || {}).filter(r => r && r.categoryId === m.categoryId).sort((a, b) => (a.order || 0) - (b.order || 0));
+    $('md-rules-container').innerHTML = rules.length ? rules.map(r =>
+        '<div style="margin-bottom:18px;"><div style="font-size:15px; font-weight:900; color:#1a1a1a; margin-bottom:8px;">⚠️ ' + esc(r.title) + '</div><div style="font-size:14px; line-height:1.8; color:#333;">' + nl(r.content) + '</div></div>'
+    ).join('') : '<div style="text-align:center; padding:20px; color:#999; font-size:14px;">No specific rules set for this match category.</div>';
+
+    const arr = Object.values(allParticipants[key] || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+    $('md-p-list').innerHTML = arr.length ? arr.map((p, i) =>
+        '<div style="display:flex; padding:10px 0; border-bottom:1px solid #eee; font-weight:700;"><div style="width:35px; color:#777;">#' + (i + 1) + '</div><div style="word-break:break-word;">' + esc(String(p.ign || 'Unknown').toUpperCase()) + '</div></div>'
+    ).join('') : '<div style="text-align:center; padding:30px 20px; color:#999; font-size:14px;">No participants joined yet.</div>';
+}
+
+window.refreshMatchDetails = async function () {
+    if (!currentMatchDetailsKey) return;
+    const icon = $('md-refresh-btn').querySelector('i');
+    icon.classList.add('refreshing');
+    try {
+        const k = currentMatchDetailsKey;
+        const snap = await get(ref(db, 'matches/' + k));
+        const fresh = snap.val();
+        if (fresh) {
+            const i = rawMatches.findIndex(x => x.dbKey === k);
+            const obj = Object.assign({ dbKey: k }, fresh);
+            if (i !== -1) rawMatches[i] = obj; else rawMatches.push(obj);
+            const pSnap = await get(ref(db, 'match_participants/' + k));
+            allParticipants[k] = pSnap.val() || {};
+            calculateJoinedMatches();
+            renderMatchDetails(k, obj);
+        }
+    } catch (e) { console.error(e); }
+    setTimeout(() => icon.classList.remove('refreshing'), 700);
+};
+
+/* ===================== RESULT DETAILS ===================== */
+function renderResultDetails(key, m) {
+    const parts = Object.values(allParticipants[key] || {}).sort((a, b) => num(b.win) - num(a.win));
+    let winners = '', full = '';
+    parts.forEach((p, i) => {
+        const row = '<div class="rd-row"><div class="col-hash">' + (i + 1) + '</div><div class="col-name">' + esc(p.ign || 'Unknown') + '</div><div class="col-kill">' + num(p.kills) + '</div><div class="col-win">৳' + num(p.win) + '</div></div>';
+        if (num(p.win) > 0) winners += row;
+        full += row;
+    });
+    if (!winners) winners = '<div style="padding:10px; text-align:center; color:#777;">No winners declared yet</div>';
+    if (!full) full = '<div style="padding:10px; text-align:center; color:#777;">No participants</div>';
+    const head = '<div class="rd-table-head"><div class="col-hash">#</div><div class="col-name">Player Name</div><div class="col-kill">Kills</div><div class="col-win">Winning</div></div>';
+    $('rd-container').innerHTML = `
+    <div class="rd-card">
+        <div class="rd-title-box"><div class="rd-main-title">${esc(m.title)} | Mobile |</div><div class="rd-sub-title">Organized On ${esc(m.time)}</div></div>
+        <div class="rd-stats-row">
+            <div class="rd-stat-item"><div>WIN PRIZE</div><div>৳${esc(m.total_prize)}</div></div>
+            <div class="rd-stat-item"><div>PER KILL</div><div>৳${esc(m.per_kill)}</div></div>
+            <div class="rd-stat-item"><div>ENTRY FEE</div><div>৳${esc(m.entry)}</div></div>
+        </div>
+        <div class="rd-header-blue">WINNER WINNER CHICKEN DINNER</div>${head}${winners}
+        <div class="rd-header-blue" style="margin-top:10px;">FULL RESULT</div>${head}${full}
+    </div>`;
+}
+
+/* ===================== PRIZE / ROOM POPUPS ===================== */
+window.openPrizePool = function (key) {
+    const m = rawMatches.find(x => x.dbKey === key); if (!m) return;
+    $('prize-modal-subtitle').textContent = m.title || '';
+    const c = $('prize-list-content');
+    if (m.prize_desc) {
+        c.innerHTML = '<div style="text-align:left; font-size:14px; color:#333; line-height:1.6;">' + nl(m.prize_desc) + '</div>';
+    } else {
+        const total = num(m.total_prize);
+        c.innerHTML = '<div class="prize-row"><span class="prize-icon">👑</span> Winner - ' + Math.floor(total * 0.4) + ' Taka</div>' +
+            '<div class="prize-row"><span class="prize-icon">🥈</span> 2nd Position - ' + Math.floor(total * 0.2) + ' Taka</div>' +
+            '<div class="prize-row"><span class="prize-icon">🥉</span> 3rd Position - ' + Math.floor(total * 0.1) + ' Taka</div>' +
+            '<div class="prize-row"><span class="prize-icon">🏅</span> 4th Position - 20 Taka</div>' +
+            '<div class="prize-row"><span class="prize-icon">🏅</span> 5th Position - 10 Taka</div>' +
+            '<div class="prize-row"><span class="prize-icon">🔥</span> Per Kill : Based on Match</div>' +
+            '<div class="prize-row"><span class="prize-icon">🏆</span> Total Prize Pool: ' + total + ' Taka</div>';
+    }
+    $('prize-modal').classList.add('active');
+};
+
+window.checkRoom = function (key) {
+    if (!currentUser) return alertBox('warning', 'Login Required', 'অনুগ্রহ করে আগে লগইন করুন!');
+    const m = rawMatches.find(x => x.dbKey === key); if (!m) return;
+    if (!userJoinedMatches.includes(key)) { $('join-warning-modal').classList.add('active'); return; }
+    const rId = m.room_id ? String(m.room_id) : '';
+    if (rId.length < 2 || rId === 'undefined') return alertBox('info', 'অপেক্ষা করুন', 'ম্যাচ শুরু হওয়ার ৫-১০ মিনিট আগে রুম আইডি দেওয়া হবে');
+    $('popup-room-id').textContent = rId; $('popup-room-pass').textContent = m.room_pass || '';
+    $('room-modal').classList.add('active');
+};
+
+/* ===================== MONEY HELPERS ===================== */
+function addTx(rec) {
+    if (!currentUser) return Promise.resolve();
+    const k = push(ref(db, 'transactions/' + currentUser.uid)).key;
+    return set(ref(db, 'transactions/' + currentUser.uid + '/' + k), Object.assign({ txID: k, date: new Date().toLocaleString(), ts: Date.now() }, rec));
+}
+// Rules: user sudhu deposit/winning KOMATE pare, tai alada alada transaction.
+// Pending withdraw er taka request er somoyi winning theke kete neoya hoy, tai ekhane alada hisab lage na.
+async function chargeUser(total) {
+    const uid = currentUser.uid;
+    const snap = (await get(ref(db, 'users/' + uid))).val() || {};
+    const dep = num(snap.deposit), win = num(snap.winning);
+    if (dep + win < total) return null;
+    const dUsed = Math.min(dep, total), wUsed = total - dUsed;
+    if (dUsed > 0) {
+        const r = await runTransaction(ref(db, 'users/' + uid + '/deposit'), c => num(c) >= dUsed ? num(c) - dUsed : undefined);
+        if (!r.committed) return null;
+    }
+    if (wUsed > 0) {
+        const r = await runTransaction(ref(db, 'users/' + uid + '/winning'), c => num(c) >= wUsed ? num(c) - wUsed : undefined);
+        if (!r.committed) {
+            // deposit ageri kata hoye gele ferot
+            if (dUsed > 0) await runTransaction(ref(db, 'users/' + uid + '/deposit'), c => num(c) + dUsed).catch(() => {});
+            return null;
+        }
+    }
+    return { dUsed, wUsed };
+}
+function addToField(field, amount) {
+    return runTransaction(ref(db, 'users/' + currentUser.uid + '/' + field), cur => num(cur) + amount);
+}
+
+/* ===================== JOIN MATCH ===================== */
+window.prepJoin = function (key) {
+    if (!currentUser) return alertBox('warning', 'Login Required', 'ম্যাচে জয়েন করতে আগে লগইন করুন।');
+    if (userJoinedMatches.includes(key)) return alertBox('warning', 'Already Joined', 'You have already joined this match!');
+    const m = rawMatches.find(x => x.dbKey === key); if (!m) return;
+    if (hasRoom(m)) return alertBox('info', 'Join Closed', 'রুম আইডি দেওয়া হয়ে গেছে, তাই জয়েন বন্ধ।');
+    if (effStatus(m) !== 'Upcoming') return alertBox('info', 'ম্যাচ শুরু হয়ে গেছে', 'এই ম্যাচে আর জয়েন করা যাবে না।');
+    if (num(m.joined) >= (num(m.total) || 48)) return alertBox('info', 'ম্যাচ ফুল', 'এই ম্যাচের সব স্লট পূর্ণ হয়ে গেছে।');
+    navigate({ v: 'join', key });
+};
+
+function slotsFor(type) {
+    const t = String(type || '').toLowerCase();
+    return t.includes('squad') ? 4 : t.includes('duo') ? 2 : 1;
+}
+function setupJoinPage(m) {
+    $('join-page-title').textContent = m.title || 'Match Joining';
+    $('join-page-meta').textContent = m.time || '';
+    $('join-page-win').textContent = num(m.total_prize);
+    $('join-page-fee').textContent = num(m.entry);
+    window.joinMode = 0;
+    document.querySelectorAll('.join-mode-btn').forEach(b => b.classList.remove('active'));
+    $('join-inputs-container').innerHTML = '<div style="text-align:center;color:#999;font-size:13px;font-weight:700;padding:10px;">উপরের Solo / Duo / Squad সিলেক্ট করুন</div>';
+}
+
+window.setJoinMode = function (n) {
+    window.joinMode = n;
+    document.querySelectorAll('.join-mode-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.mode) === n));
+    const mm = rawMatches.find(x => x.dbKey === joinMatchKey);
+    if (mm) $('join-page-fee').textContent = num(mm.entry) * n;
+    const ic = $('join-inputs-container');
+    const old = [...ic.querySelectorAll('.p-name')].map(i => i.value);
+    ic.innerHTML = '';
+    for (let i = 1; i <= n; i++) {
+        const inp = document.createElement('input');
+        inp.type = 'text'; inp.className = 'join-input p-name'; inp.maxLength = 30;
+        inp.placeholder = 'Player ' + i + ' Name (Game ID)';
+        inp.value = old[i - 1] || '';
+        ic.appendChild(inp);
+    }
+};
+
+window.confirmJoin = async function () {
+    if (joining || !currentUser) return;
+    const key = joinMatchKey;
+    const m = rawMatches.find(x => x.dbKey === key); if (!m) return;
+    if (userJoinedMatches.includes(key)) return alertBox('warning', 'Already Joined', 'You have already joined this match!');
+    if (hasRoom(m)) return alertBox('info', 'Join Closed', 'রুম আইডি দেওয়া হয়ে গেছে, তাই জয়েন বন্ধ।');
+    if (effStatus(m) !== 'Upcoming') return alertBox('info', 'ম্যাচ শুরু হয়ে গেছে', 'এই ম্যাচে আর জয়েন করা যাবে না।');
+    if (!window.joinMode) return alertBox('warning', 'সিলেক্ট করুন', 'আগে Solo, Duo নাকি Squad সিলেক্ট করুন।');
+    const names = [...document.querySelectorAll('.p-name')].map(i => i.value.trim());
+    if (names.length !== window.joinMode || names.some(n => !n)) return alertBox('warning', 'ফিল্ড পূরণ করুন', window.joinMode + ' জনের সবার গেম নাম লিখতে হবে।');
+    if (new Set(names.map(n => n.toLowerCase())).size !== names.length) return alertBox('warning', 'একই নাম', 'প্রতিটি প্লেয়ারের নাম আলাদা হতে হবে।');
+    const count = names.length, total = num(m.entry) * count, maxSlots = num(m.total) || 48;
+    if (depositBal + winningBal < total) return alertBox('error', 'অপর্যাপ্ত ব্যালেন্স', 'আপনার ওয়ালেটে পর্যাপ্ত টাকা নেই। আগে Add Money করুন।');
+    joining = true; toggleLoader(true);
+    let slots = false; const added = [];
+    try {
+        const r1 = await runTransaction(ref(db, 'matches/' + key + '/joined'), cur => { cur = num(cur); return (cur + count > maxSlots) ? undefined : cur + count; });
+        if (!r1.committed) throw { code: 'app/full' };
+        slots = true;
+        for (const n of names) { const pr = push(ref(db, 'match_participants/' + key)); await set(pr, { ign: n, joinedBy: currentUser.uid, kills: 0, win: 0, joinedAt: Date.now() }); added.push(pr); }
+        if (total > 0 && !(await chargeUser(total))) throw { code: 'app/no-balance' };
+        if (total > 0) await addTx({ type: 'Match Join', amount: total, method: 'Wallet', status: 'Success', match: m.title || '' }).catch(() => {});
+        toggleLoader(false); joining = false;
+        Swal.fire({ icon: 'success', title: 'Joined Successfully!', text: 'ম্যাচে সফলভাবে জয়েন হয়েছেন।' }).then(() => window.goBack());
+    } catch (e) {
+        try {
+            for (const pr of added) await remove(pr);
+            if (slots) await runTransaction(ref(db, 'matches/' + key + '/joined'), cur => Math.max(0, num(cur) - count));
+        } catch (x) {}
+        toggleLoader(false); joining = false;
+        if (e && e.code === 'app/no-balance') alertBox('error', 'অপর্যাপ্ত ব্যালেন্স', 'আপনার ওয়ালেটে পর্যাপ্ত টাকা নেই। আগে Add Money করুন।');
+        else if (e && e.code === 'app/full') alertBox('error', 'স্লট নেই', 'ম্যাচে পর্যাপ্ত স্লট খালি নেই।');
+        else alertBox('error', 'Error', (e && e.message) || 'জয়েন করা যায়নি, আবার চেষ্টা করুন।');
+    }
+};
+
+/* ===================== WINNING PRIZE AUTO CREDIT (off) ===================== */
+async function creditWinnings() {
+    if (!CLIENT_CREDITS_WINNINGS || !currentUser || crediting || !loaded.match || !loaded.part) return;
+    crediting = false;   // admin panel nijei winning add kore; client credit bondho
+}
+
+/* ===================== DEPOSIT ===================== */
+window.switchPayTab = function (t) {
+    currentPayMethod = t;
+    document.querySelectorAll('.am-card').forEach(e => e.classList.remove('active'));
+    $('tab-' + t).classList.add('active');
+    document.querySelectorAll('.am-box').forEach(e => e.style.display = 'none');
+    $('content-' + t).style.display = 'block';
+    const colors = { bkash: '#E2136E', rocket: '#8C3494', nagad: '#F7941D' };
+    document.querySelector('.am-verify-btn').style.backgroundColor = colors[t];
+};
+window.triggerVerify = () => window.verifyAutoPay(currentPayMethod);
+
+// Sob deposit admin approve kore (SMS match hole auto). Client kono balance add kore na.
+window.verifyAutoPay = async function (method) {
+    if (!currentUser) return;
+    const trx = $('trx-' + method).value.replace(/\s+/g, '').toUpperCase();
+    if (!trx) return alertBox('warning', 'Oops...', 'Transaction ID দিন');
+    if (!/^[A-Z0-9]{6,20}$/.test(trx)) return alertBox('warning', 'ভুল TrxID', 'শুধু ইংরেজি অক্ষর ও সংখ্যা দিন (৬-২০ অক্ষর)।');
+    try {
+        const { value: fv } = await Swal.fire({
+            title: 'Submit Deposit Request',
+            html: '<div style="text-align:left"><label style="font-size:13px; font-weight:700; color:#555;">Amount (TK)</label><input id="swal-dep-amount" type="number" class="swal2-input" placeholder="e.g. 100" style="margin-bottom:10px;"><label style="font-size:13px; font-weight:700; color:#555;">Transaction ID</label><input class="swal2-input" value="' + esc(trx) + '" readonly style="background:#f0f0f0;"><label style="font-size:13px; font-weight:700; color:#555; margin-top:10px; display:block;">Payment Method</label><input class="swal2-input" value="' + esc(method.toUpperCase()) + '" readonly style="background:#f0f0f0;"></div>',
+            showCancelButton: true, confirmButtonText: 'Submit Request', confirmButtonColor: '#00C851',
+            preConfirm: () => {
+                const a = Math.floor(parseFloat($('swal-dep-amount').value));
+                if (!a || a < 10) { Swal.showValidationMessage('Minimum 10 TK'); return false; }
+                return { amount: a };
+            }
+        });
+        if (!fv) return;
+        toggleLoader(true);
+        const rk = push(ref(db, 'deposit_requests')).key;
+        await set(ref(db, 'deposit_requests/' + rk), {
+            uid: currentUser.uid, username: userData.username || currentUser.displayName || 'Unknown', email: currentUser.email || '',
+            amount: fv.amount, method, trxId: trx, status: 'Pending', date: new Date().toLocaleString(), timestamp: Date.now()
+        });
+        await addTx({ type: 'Deposit (Request)', amount: fv.amount, method, status: 'Pending', trx, reqId: rk }).catch(() => {});
+        toggleLoader(false);
+        Swal.fire({ icon: 'success', title: 'Request Submitted!', text: 'Admin Approve করলে আপনার Balance যোগ হবে।', confirmButtonText: 'Okay' })
+            .then(() => { $('trx-' + method).value = ''; navigate({ v: 'sub', n: 'wallet' }); });
+    } catch (e) {
+        toggleLoader(false);
+        alertBox('error', 'Error', e.message || 'আবার চেষ্টা করুন।');
+    }
+};
+
+/* ===================== WITHDRAW ===================== */
+window.selectWithdrawMethod = function (el, method) {
+    document.querySelectorAll('.method-card').forEach(e => e.classList.remove('active'));
+    el.classList.add('active'); $('withdraw-method').value = method;
+};
+
+// Withdraw request dile Winning wallet theke SOTHE SOTHE taka kete neoya hoy (deducted:true).
+// Admin Approve korle abar kate na; Reject korle taka ferot jay.
+window.submitWithdraw = async function () {
+    if (!currentUser || withdrawing) return;
+    const am = Math.floor(parseFloat($('withdraw-amount').value));
+    const numb = normPhone($('withdraw-number').value);
+    const met = $('withdraw-method').value;
+    if (!am || !numb) return alertBox('warning', 'Oops!', 'সব ফিল্ড পূরণ করুন');
+    if (!validPhone(numb)) return alertBox('warning', 'ভুল নম্বর', 'সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন।');
+    if (am < 100) return alertBox('info', 'সর্বনিম্ন ১০০ TK', 'আপনি ১০০ টাকার কম উইথড্র করতে পারবেন না');
+    if (am > winningBal) return alertBox('error', 'ব্যালেন্স নেই', 'Withdraw করা যাবে: ৳' + winningBal);
+
+    withdrawing = true; toggleLoader(true);
+    const wref = ref(db, 'users/' + currentUser.uid + '/winning');
+    let deducted = false;
+    try {
+        const rd = await runTransaction(wref, c => num(c) >= am ? num(c) - am : undefined);
+        if (!rd.committed) { toggleLoader(false); withdrawing = false; return alertBox('error', 'ব্যালেন্স নেই', 'আপনার Winning ব্যালেন্স কম।'); }
+        deducted = true;
+        await addTx({ type: 'Withdraw', amount: am, number: numb, method: met, status: 'Pending', deducted: true, v: 2, requestedAt: Date.now(), uid: currentUser.uid, username: userData.username || '' });
+        toggleLoader(false); withdrawing = false;
+        $('withdraw-amount').value = '';
+        Swal.fire({ icon: 'success', title: 'Request Submitted!', text: 'আপনার ' + am + ' TK Withdraw Request পাঠানো হয়েছে। টাকা Winning ব্যালেন্স থেকে কেটে রাখা হয়েছে। Admin Reject করলে ফেরত পাবেন।', confirmButtonText: 'ঠিক আছে', confirmButtonColor: '#00C851' })
+            .then(() => navigate({ v: 'sub', n: 'wallet' }));
+    } catch (e) {
+        // request save na hole taka ferot
+        if (deducted) { try { await runTransaction(wref, c => num(c) + am); } catch (x) {} }
+        toggleLoader(false); withdrawing = false;
+        alertBox('error', 'Error', e.message || 'আবার চেষ্টা করুন।');
+    }
+};
+
+/* ===================== HISTORY ===================== */
+function loadHistory() {
+    const l = $('history-list');
+    l.innerHTML = "<div style='padding:20px; text-align:center;'>Loading...</div>";
+    if (!currentUser) return;
+    if (historyUnsub) historyUnsub();
+    historyUnsub = onValue(ref(db, 'transactions/' + currentUser.uid), s => {
+        const d = s.val();
+        if (!d) { l.innerHTML = "<div class='empty-msg'>No Transactions</div>"; return; }
+        l.innerHTML = Object.values(d).reverse().map(t => {
+            const type = String(t.type || 'Transaction');
+            const good = /Deposit|Win|Bonus/i.test(type);
+            const id = t.txID ? '#' + String(t.txID).substring(0, 4) : '#TRX';
+            return `<div class="history-card" style="border-left:5px solid ${good ? 'green' : 'red'};">
+                <div class="hc-left"><div class="hc-title">${esc(type)}</div><div class="hc-date">${esc(t.date)}</div><div class="hc-amount">Amount : ৳${num(t.amount)}</div></div>
+                <div class="hc-right"><div class="hc-tag">${esc(id)}</div><div style="font-size:10px; color:#888;">${esc(t.status || 'Success')}</div></div>
+            </div>`;
+        }).join('');
+    }, () => { l.innerHTML = "<div class='empty-msg'>Load করা যায়নি</div>"; });
+}
+
+/* ===================== RULES PAGE ===================== */
+let currentRulesTab = 'all';
+function loadAllRules() {
+    const tabs = $('rules-tabs-container'), cont = $('rules-content');
+    const list = Object.values(rulesData || {});
+    if (!list.length) { tabs.innerHTML = ''; cont.innerHTML = '<div class="rules-empty">No rules added yet.</div>'; return; }
+    const tabSet = new Map([['all', 'All Rules']]);
+    list.forEach(r => {
+        if (r && r.categoryId) {
+            const n = r.categoryName || (activeCategories[r.categoryId] && activeCategories[r.categoryId].name);
+            if (n) tabSet.set(r.categoryId, n);
+        }
+    });
+    if (!tabSet.has(currentRulesTab)) currentRulesTab = 'all';
+    tabs.innerHTML = '';
+    tabSet.forEach((name, key) => {
+        const b = document.createElement('div');
+        b.className = 'rule-tab-btn' + (currentRulesTab === key ? ' active' : '');
+        b.textContent = String(name).toUpperCase();
+        b.onclick = () => { currentRulesTab = key; tabs.querySelectorAll('.rule-tab-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); renderRulesContent(key); };
+        tabs.appendChild(b);
+    });
+    renderRulesContent(currentRulesTab);
+}
+function renderRulesContent(cat) {
+    const list = Object.values(rulesData || {}).filter(r => r && (cat === 'all' || r.categoryId === cat)).sort((a, b) => (a.order || 0) - (b.order || 0));
+    $('rules-content').innerHTML = list.length ? list.map(r => '<div class="rule-block"><div class="rule-block-title">⚠️ ' + esc(r.title) + '</div><div class="rule-block-content">' + nl(r.content) + '</div></div>').join('') : '<div class="rules-empty">No rules found for this category.</div>';
+}
+
+/* ===================== LEADERBOARD ===================== */
+const AVATARS = [
+    { bg: '#A78BFA', icon: '🎧' }, { bg: '#60A5FA', icon: '🎮' }, { bg: '#34D399', icon: '🕹️' }, { bg: '#FBBF24', icon: '👾' },
+    { bg: '#F87171', icon: '🎯' }, { bg: '#F472B6', icon: '🎲' }, { bg: '#22D3EE', icon: '⚡' }, { bg: '#A3E635', icon: '🏆' }
+];
+function avatarFor(s) {
+    let h = 0; s = String(s || '');
+    for (let i = 0; i < s.length; i++) h = s.charCodeAt(i) + ((h << 5) - h);
+    return AVATARS[Math.abs(h) % AVATARS.length];
+}
+async function loadLeaderboard() {
+    const pod = $('leaderboard-podium'), list = $('leaderboard-list');
+    pod.innerHTML = '<div class="lb-loading">Loading leaderboard...</div>'; list.innerHTML = '';
+    try {
+        const snap = await get(ref(db, 'leaderboard'));
+        const data = snap.val();
+        if (!data) { pod.innerHTML = '<div class="lb-loading">No players yet</div>'; return; }
+        const users = Object.entries(data).map(([uid, u]) => ({ uid, name: u.name || 'Unknown', total: num(u.total) })).sort((a, b) => b.total - a.total).slice(0, 20);
+        const top3 = users.slice(0, 3), rest = users.slice(3);
+        const pItem = (u, rank, big) => {
+            const av = avatarFor(u.uid);
+            const circle = big ? 'background:linear-gradient(135deg,#FF6B6B,#FF8E8E);"><span style="font-size:60px;">🏆</span>' : 'background:linear-gradient(135deg,' + av.bg + ',' + av.bg + 'dd);">' + av.icon;
+            return '<div class="podium-item podium-rank-' + rank + '"><div class="podium-rank-badge">#' + rank + '</div><div class="podium-circle" style="' + circle + '</div><div class="podium-name">' + esc(u.name) + '</div><div class="podium-amount">' + u.total + ' TK</div></div>';
+        };
+        let ph = '<div class="podium-container">';
+        if (top3[1]) ph += pItem(top3[1], 2, false);
+        if (top3[0]) ph += pItem(top3[0], 1, true);
+        if (top3[2]) ph += pItem(top3[2], 3, false);
+        pod.innerHTML = ph + '</div>';
+        list.innerHTML = rest.length ? rest.map((u, i) => {
+            const av = avatarFor(u.uid);
+            return '<div class="lb-list-item"><div class="lb-list-rank">#' + (i + 4) + '</div><div class="lb-list-avatar" style="background:' + av.bg + ';">' + av.icon + '</div><div class="lb-list-info"><div class="lb-list-name">' + esc(u.name) + '</div></div><div class="lb-list-amount">' + u.total + ' TK</div></div>';
+        }).join('') : '<div class="lb-loading">Only top players shown</div>';
+    } catch (e) { pod.innerHTML = '<div class="lb-loading">Leaderboard load করা যায়নি</div>'; }
+}
+
+async function loadRefer() {
+    $('ref-code').textContent = userData.username || '';
+    $('ref-info').innerHTML = !referCfg.on ? 'রেফার সিস্টেম এখন বন্ধ আছে।' :
+        'বন্ধু আপনার কোড দিয়ে রেজিস্ট্রেশন করে প্রথমবার' + (referCfg.min > 0 ? ' (কমপক্ষে ৳' + referCfg.min + ')' : '') + ' Deposit করলে আপনি <b>৳' + referCfg.owner + '</b> এবং আপনার বন্ধু <b>৳' + referCfg.friend + '</b> বোনাস পাবেন (Deposit ওয়ালেটে)।<br>বোনাস পেতে আপনার নিজেরও অন্তত ১ বার Deposit করা থাকতে হবে। আপনি Deposit না করলে বন্ধুদের বোনাস পেন্ডিং থাকবে, আপনি প্রথম Deposit করলেই সবার বোনাস একসাথে যোগ হবে।<br>বন্ধু Deposit না করলে কেউ বোনাস পাবেন না। একই ফোন/নিজের অ্যাকাউন্ট দিয়ে রেফার করলে বোনাস পাবেন না।';
+    const l = $('ref-list'); l.innerHTML = 'Loading...';
+    try {
+        const a = Object.values((await get(ref(db, 'referrals/' + currentUser.uid))).val() || {});
+        l.innerHTML = '<b>মোট রেফার: ' + a.length + ' | বোনাস পেয়েছেন: ' + a.filter(x => x.rewarded).length + '</b>' + a.map(x => '<div style="padding:8px 0;border-bottom:1px solid #eee;">' + esc(x.name) + (x.rewarded ? ' ✅ ৳' + num(x.bonus) : (num(x.pendingAmount) > 0 ? ' ⏳ পেন্ডিং (আপনার প্রথম Deposit এর পর)' : ' ⏳')) + '</div>').join('');
+    } catch (e) { l.innerHTML = ''; }
+}
+
+/* ===================== MISC ===================== */
+window.copyToClipboard = function (id) {
+    const text = $(id).textContent;
+    const done = () => Swal.fire({ icon: 'success', title: 'Copied!', text: 'Copied to clipboard', timer: 1500, showConfirmButton: false });
+    const fallback = () => {
+        const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta); done();
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done).catch(fallback); else fallback();
+};
+window.openVideo = function (type) { const u = videoLinks[type]; if (isUrl(u)) window.open(u, '_blank'); };
+window.openSupport = function () { window.open(isUrl(supportLink) ? supportLink : TELEGRAM_OFFICIAL, '_blank'); };
+window.openShopLink = function () { if (isUrl(shopLink)) window.open(shopLink, '_blank'); };
+</script>
+</body>
+</html>
