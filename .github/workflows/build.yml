@@ -18,7 +18,7 @@ jobs:
       - name: Check index.html
         run: |
           if [ ! -f index.html ]; then
-            echo "ERROR: index.html not found in repository root"
+            echo "ERROR: index.html not found!"
             exit 1
           fi
 
@@ -28,8 +28,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      - name: Setup Gradle 8.6
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.6'
 
       - name: Create Android project
         run: |
@@ -146,6 +148,7 @@ jobs:
               @Override
               public void onCreate() {
                   super.onCreate();
+
                   OneSignal.getDebug().setLogLevel(LogLevel.NONE);
                   OneSignal.initWithContext(this, ONESIGNAL_APP_ID);
               }
