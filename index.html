@@ -554,6 +554,7 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
         <div class="auth-top-section"><div class="auth-title-large">Let's Start</div><div class="auth-subtitle">Create an account</div></div>
         <div class="auth-bottom-card">
             <div class="auth-card-title">Sign Up</div>
+            <div id="reg-bonus-note" style="display:none;margin:-10px 0 18px;padding:10px 12px;border-radius:10px;background:linear-gradient(135deg,#ff9800,#ff5722);color:#fff;font-size:13px;font-weight:800;text-align:center;line-height:1.5;"></div>
             <div class="auth-input-group"><input type="text" id="reg-username" class="auth-input-field" placeholder="UserName" maxlength="20" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></div>
             <div class="auth-input-group"><input type="email" id="reg-email" class="auth-input-field" placeholder="Email Address" autocapitalize="none" autocomplete="off"></div>
             <div class="auth-input-group"><input type="tel" id="reg-phone" class="auth-input-field" placeholder="Mobile Number (01XXXXXXXXX)" maxlength="14"></div>
@@ -979,6 +980,7 @@ async function isPrivateMode() {
 }
 const encEmail = e => String(e || '').toLowerCase().replace(/\./g, ',');
 let referCfg = { on: false, owner: 0, friend: 0, min: 0 };
+let signupCfg = { on: false, amount: 0 };
 
 async function banCheckAll(o) {
     o = o || {};
@@ -1026,6 +1028,15 @@ function renderDepositBonus(d) {
     box.innerHTML = '<div style="font-weight:900; font-size:14px; margin-bottom:6px;">🎁 Deposit Bonus Offer</div>' + tiers.map(t => '<div style="font-size:13px; padding:3px 0;">৳' + num(t.min) + ' Deposit করলে <b>৳' + num(t.bonus) + '</b> এক্সট্রা বোনাস</div>').join('');
 }
 
+/* ===== Signup bonus (register page note) ===== */
+function renderSignupNote() {
+    const el = $('reg-bonus-note'); if (!el) return;
+    if (signupCfg.on && signupCfg.amount > 0) {
+        el.style.display = 'block';
+        el.innerHTML = '🎁 নতুন রেজিস্ট্রেশনে পাচ্ছেন <b>৳' + signupCfg.amount + '</b> সাইন-আপ বোনাস!';
+    } else { el.style.display = 'none'; el.innerHTML = ''; }
+}
+
 const effStatus = m => (m.status === 'Upcoming' && num(m.timestamp) && num(m.timestamp) <= Date.now()) ? 'Ongoing' : m.status;
 const hasRoom = m => { const r = m && m.room_id ? String(m.room_id).trim() : ''; return r.length > 1 && r !== 'undefined'; };
 
@@ -1049,13 +1060,22 @@ let curState = HOME;
 const creditingSet = new Set();
 
 /* ===================== IMAGES ===================== */
+// APK te category image: prothome admin panel er "App Image File Name" (app_img) dekhbe,
+// na thakle category name onujayi nicher file gulo (GitHub root e upload korte hobe):
+//   br.png, cs.png, cs1v1.png, cs2v2.png, headshot.png, lw.png, default.png
 function getCategoryImg(v) {
     if (!v) return PLACEHOLDER;
     const name = String(v.name || '').toUpperCase();
     if (IS_APP) {
+        const custom = String(v.app_img || '').trim();
+        if (/^[A-Za-z0-9_\-]+\.(png|jpe?g|webp)$/i.test(custom)) return custom;
+        const n = name.replace(/[^A-Z0-9]/g, '');
+        if (/CS.*1V(S)?1/.test(n)) return 'cs1v1.png';
+        if (/CS.*2V(S)?2/.test(n)) return 'cs2v2.png';
+        if (/HEADSHOT/.test(n)) return 'headshot.png';
         if (/\bBR\b|BATTLE|BERMUDA/.test(name)) return 'br.png';
         if (/\bCS\b|CLASH/.test(name)) return 'cs.png';
-        if (/\bLW\b|LONE|1VS1/.test(name)) return 'lw.png';
+        if (/\bLW\b|LONE|WOLF|1VS1/.test(name)) return 'lw.png';
         return 'default.png';
     }
     return isUrl(v.img) ? v.img : PLACEHOLDER;
@@ -1214,6 +1234,8 @@ onValue(ref(db, 'app_settings'), s => {
     supportLink = d.support_link || TELEGRAM_OFFICIAL;
     shopLink = d.shop_link || '';
     referCfg = { on: d.refer_enabled === true, owner: num(d.refer_referrer_amount), friend: num(d.refer_friend_amount), min: num(d.refer_min_deposit) };
+    signupCfg = { on: d.signup_bonus_enabled === true, amount: Math.max(0, num(d.signup_bonus_amount)) };
+    renderSignupNote();
     renderDepositBonus(d);
     if (isUrl(d.apk_link)) { const a = $('apk-link'); if (a) a.href = d.apk_link; }
     if (d.apk_bar_enabled === false) document.documentElement.classList.add('bar-closed');
@@ -1750,7 +1772,7 @@ window.emailRegister = async function () {
 
         gUser = null; regBusy = false; toggleLoader(false);
         handleAuth(auth.currentUser);
-        Swal.fire({ icon: 'success', title: 'রেজিস্ট্রেশন সম্পন্ন!', text: 'আপনার অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।' });
+        Swal.fire({ icon: 'success', title: 'রেজিস্ট্রেশন সম্পন্ন!', text: 'আপনার অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।' + ((signupCfg.on && signupCfg.amount > 0) ? ' সাইন-আপ বোনাস ৳' + signupCfg.amount + ' কিছুক্ষণের মধ্যেই আপনার Deposit ওয়ালেটে যোগ হবে।' : '') });
     } catch (err) {
         try {
             if (gotUser) await remove(ref(db, 'usernames/' + username)).catch(() => {});
