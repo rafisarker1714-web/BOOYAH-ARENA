@@ -73,21 +73,27 @@ window.requestPushPermission = async function() {
     window.IS_APP = isApp;
     if (isApp) document.documentElement.classList.add('is-app');
 
-    // Refresh / reload dile splash screen dekhabe na, jei page e chilen oi page ei thakbe.
-    // (App prothom bar khulle splash dekhabe)
+    // Notun kore app khulle (kill korar por / notun tab) => splash + Home page.
+    // Reload / swipe-refresh => splash chhara, jei page e chilen sei page ei thakbe.
     var skip = false;
     try {
         var nv = performance.getEntriesByType('navigation')[0];
         var wasReload = !!(nv && nv.type === 'reload');
-        var started = sessionStorage.getItem('ba_started') === '1';
+        // window.name reload e thake, kintu app kill hole (notun WebView) khali hoye jay
+        var aliveMark = (window.name || '').indexOf('ba_alive') === 0;
         var last = +(localStorage.getItem('ba_last') || 0);
-        var recent = last > 0 && (Date.now() - last) < 6000;
-        skip = wasReload || started || recent;
-        sessionStorage.setItem('ba_started', '1');
+        var gap = Date.now() - last;
+        var recent = last > 0 && gap >= 0 && gap < 3500;
+        skip = wasReload || aliveMark || recent;
+        if (!aliveMark) window.name = 'ba_alive|' + (window.name || '');
+        if (!skip) {
+            try { localStorage.removeItem('ba_state'); } catch (e) {}
+            try { sessionStorage.removeItem('ba_state'); } catch (e) {}
+        }
     } catch (e) {}
-    // heartbeat: refresh/reload hole bujhte pari je app cholchhilo (splash dekhabe na)
+    // heartbeat: reload hole bujhte pari je app cholchhilo
     var beat = function () { try { localStorage.setItem('ba_last', String(Date.now())); } catch (e) {} };
-    beat(); setInterval(beat, 2500);
+    beat(); setInterval(beat, 1000);
     window.addEventListener('pagehide', beat);
     document.addEventListener('visibilitychange', beat);
     window.SKIP_SPLASH = skip;
@@ -119,7 +125,7 @@ html.no-splash #app-splash{display:none!important;}
 #apk-download-bar{display:none;}
 html:not(.is-app):not(.bar-closed) #apk-download-bar{display:flex;}
 
-/* APP TOP TOOLBAR (shudhu APK te dekhabe: logo + app name + bell + wallet) */
+/* TOP TOOLBAR (app + website duto-teii dekhabe: logo + app name + bell + wallet) */
 #app-top-header{display:flex;position:fixed;top:var(--dl-h);left:0;width:100%;height:56px;background:#fff;color:#111;align-items:center;justify-content:space-between;padding:0 10px;gap:8px;z-index:99997;box-shadow:0 1px 6px rgba(0,0,0,.12);}
 html.no-bar #app-top-header{display:none;}
 .hdr-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;}
@@ -1049,6 +1055,7 @@ let userJoinedMatches = [];
 let currentActiveCategory = null, joinMatchKey = null;
 let currentMatchDetailsKey = null, mdLiveTimerInterval = null;
 let currentPayMethod = 'bkash';
+let autoPayOn = false;
 let videoLinks = { addMoney: '', getRoom: '', howPlay: '' };
 let supportLink = TELEGRAM_OFFICIAL, shopLink = '';
 let unsubs = [], historyUnsub = null;
@@ -1219,6 +1226,8 @@ document.addEventListener('click', e => {
 
 /* ===================== PUBLIC SETTINGS ===================== */
 let slideIndex = 0, slideInterval = null, popupShown = false;
+let serverOffset = 0;
+onValue(ref(db, '.info/serverTimeOffset'), s => { serverOffset = num(s.val()); });
 onValue(ref(db, 'app_settings'), s => {
     const d = s.val();
     if (!d) return;
@@ -1233,6 +1242,7 @@ onValue(ref(db, 'app_settings'), s => {
     videoLinks.howPlay = d.how_to_play_link || '';
     supportLink = d.support_link || TELEGRAM_OFFICIAL;
     shopLink = d.shop_link || '';
+    autoPayOn = d.auto_payment_enabled === true;
     referCfg = { on: d.refer_enabled === true, owner: num(d.refer_referrer_amount), friend: num(d.refer_friend_amount), min: num(d.refer_min_deposit) };
     signupCfg = { on: d.signup_bonus_enabled === true, amount: Math.max(0, num(d.signup_bonus_amount)) };
     renderSignupNote();
@@ -1286,17 +1296,54 @@ function nfSaveRead() {
     if (!currentUser) return;
     try { localStorage.setItem('ba_nf_' + currentUser.uid, JSON.stringify([...nfRead].slice(-400))); } catch (e) {}
 }
+// Notification kon match er? (explicit key thakle seta, nahole title/body te match er nam thakle)
+function nfMatchOf(n, title, body) {
+    const k = n && (n.matchKey || n.match_id || n.matchId || n.match);
+    if (k && rawMatches.some(m => m.dbKey === k)) return k;
+    const text = String(title || '') + ' ' + String(body || '');
+    const m = rawMatches.find(x => x.title && String(x.title).length >= 4 && text.indexOf(x.title) !== -1);
+    return m ? m.dbKey : '';
+}
+// Room ID type notification => shudhu je match e join korechhe tar-ei jabe
+function nfIsRoomType(n, title, body) {
+    return /room|রুম/i.test(String(n && n.type || '') + ' ' + String(title || '') + ' ' + String(body || ''));
+}
+function nfRoomTimes() {
+    try { return JSON.parse(localStorage.getItem('ba_rs_' + currentUser.uid) || '{}') || {}; } catch (e) { return {}; }
+}
 function nfBuild() {
     const out = [];
+    const joined = k => userJoinedMatches.includes(k);
     Object.entries(nfItems.app || {}).forEach(([k, n]) => {
         if (!n) return;
-        out.push({ id: 'a_' + k, cat: 'ann', title: n.title || '', body: n.message || n.body || '', ts: num(n.ts || n.timestamp) });
+        const title = n.title || '', body = n.message || n.body || '';
+        const mk = nfMatchOf(n, title, body);
+        if (mk && nfIsRoomType(n, title, body) && !joined(mk)) return;
+        out.push({ id: 'a_' + k, cat: 'ann', title, body, ts: num(n.ts || n.timestamp), matchKey: mk });
     });
     Object.entries(nfItems.user || {}).forEach(([k, n]) => {
         if (!n) return;
         const w = /deposit|withdraw/i.test(n.type || '');
-        out.push({ id: 'u_' + k, cat: w ? 'wallet' : 'ann', title: n.title || 'Notification', body: n.message || '', ts: num(n.ts || n.timestamp) });
+        const title = n.title || 'Notification', body = n.message || '';
+        const mk = w ? '' : nfMatchOf(n, title, body);
+        if (mk && nfIsRoomType(n, title, body) && !joined(mk)) return;
+        out.push({ id: 'u_' + k, cat: w ? 'wallet' : 'ann', title, body, ts: num(n.ts || n.timestamp), matchKey: mk });
     });
+    // Room ID asha match (shudhu join kora match) => notification
+    if (currentUser) {
+        const times = nfRoomTimes(); let changed = false;
+        rawMatches.forEach(m => {
+            if (!joined(m.dbKey) || !hasRoom(m) || m.status === 'Finished') return;
+            const rid = String(m.room_id).trim(), key = m.dbKey + '_' + rid;
+            if (!times[key]) { times[key] = Date.now(); changed = true; }
+            out.push({
+                id: 'r_' + key, cat: 'ann', title: 'Room ID এসেছে! ' + (m.title || ''),
+                body: 'Room ID: ' + rid + (m.room_pass ? '\nPassword: ' + m.room_pass : ''),
+                ts: times[key], matchKey: m.dbKey
+            });
+        });
+        if (changed) { try { localStorage.setItem('ba_rs_' + currentUser.uid, JSON.stringify(times)); } catch (e) {} }
+    }
     Object.entries(nfItems.tx || {}).forEach(([k, t]) => {
         if (!t) return;
         const type = String(t.type || ''), st = String(t.status || '');
@@ -1305,7 +1352,7 @@ function nfBuild() {
         const dep = /Deposit|Win|Bonus/i.test(type);
         const label = /Deposit/i.test(type) ? 'Deposit সফল' : /Withdraw/i.test(type) ? 'Withdraw সফল' : type;
         out.push({
-            id: 't_' + k + '_' + st, cat: 'wallet', title: label,
+            id: 't_' + k + '_' + st, cat: 'wallet', title: label, wallet: true,
             body: '৳' + num(t.amount) + (dep ? ' আপনার ওয়ালেটে যোগ হয়েছে।' : ' আপনার নাম্বারে পাঠানো হয়েছে।'),
             ts: num(t.ts)
         });
@@ -1359,6 +1406,10 @@ window.nfSetSeg = s => { nfSeg = s; renderNotifications(); };
 window.nfSetCat = c => { nfCat = c; renderNotifications(); };
 window.nfOpen = id => {
     nfRead.add(id); nfSaveRead(); nfUpdateBadge();
+    const n = nfList.find(x => x.id === id);
+    // Click korle details page khulbe: match hole Match Details, wallet hole Transaction History
+    if (n && n.matchKey) return window.openMatchDetails(n.matchKey);
+    if (n && n.wallet) return window.navigateSub('history');
     const el = document.querySelector('.nf-card[data-key="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
     if (el) { el.classList.remove('unread'); el.classList.toggle('open'); }
     if (nfSeg === 'unread') setTimeout(renderNotifications, 600);
@@ -1426,12 +1477,13 @@ function setupSession(u) {
     let fired = false;
     const fire = () => {
         if (fired) return; fired = true; clearInterval(iv);
-        let st = history.state;
-        if (!(st && st.v)) {
-            // Refresh / reload hole jei page e chilen sei page ei ferot jabe
-            try {
-                if (window.SKIP_SPLASH) st = JSON.parse(sessionStorage.getItem('ba_state') || localStorage.getItem('ba_state'));
-            } catch (e) {}
+        // Reload / swipe-refresh hole jei page e chilen sei page ei ferot jabe. Notun kore app khulle Home.
+        let st = null;
+        if (window.SKIP_SPLASH) {
+            st = history.state;
+            if (!(st && st.v)) {
+                try { st = JSON.parse(sessionStorage.getItem('ba_state') || localStorage.getItem('ba_state')); } catch (e) { st = null; }
+            }
         }
         toggleLoader(false);
         navigate((st && st.v) ? st : HOME, true);
@@ -1503,12 +1555,12 @@ function startListeners(u) {
             prevRoom[m.dbKey] = room;
         });
         matchesFirst = false;
-        updateCounts(); refreshLists(); loaded.match = true; creditWinnings();
+        updateCounts(); refreshLists(); loaded.match = true; creditWinnings(); nfRefresh();
     }, err => { errFn('matches')(err); loaded.match = true; }));
 
     unsubs.push(onValue(ref(db, 'match_participants'), s => {
         allParticipants = s.val() || {};
-        calculateJoinedMatches(); refreshLists(); loaded.part = true; creditWinnings();
+        calculateJoinedMatches(); refreshLists(); loaded.part = true; creditWinnings(); nfRefresh();
     }, err => { errFn('participants')(err); loaded.part = true; }));
 
     unsubs.push(onValue(ref(db, 'rules'), s => { rulesData = s.val() || {}; if (curState.v === 'rules') loadAllRules(); if (curState.v === 'md') refreshLists(); }, errFn('rules')));
@@ -2234,37 +2286,107 @@ window.switchPayTab = function (t) {
 };
 window.triggerVerify = () => window.verifyAutoPay(currentPayMethod);
 
-// Sob deposit admin approve kore (SMS match hole auto). Client kono balance add kore na.
+// ---- AUTO PAYMENT ----
+// SMS reader app Firebase e SMS_HEARTBEAT_PATH e prottek 30-60 sec e server time (ms) likhbe.
+// Client kono balance add kore na; balance Admin Panel (auto/manual) add kore.
+const SMS_HEARTBEAT_PATH = 'sms_reader/last_seen';
+const SMS_OFFLINE_AFTER = 90000;   // 90 sec er beshi heartbeat na ashle reader offline (reader app ~30 sec e likhbe)
+let depositBusy = false;
+
+async function smsReaderOnline() {
+    try {
+        const snap = await Promise.race([get(ref(db, SMS_HEARTBEAT_PATH)), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 8000))]);
+        let v = snap.val();
+        if (v && typeof v === 'object') v = v.last_seen || v.time || v.ts || v.timestamp;
+        const t = Number(v);
+        if (!isFinite(t) || t <= 0) return false;
+        return (Date.now() + serverOffset) - t <= SMS_OFFLINE_AFTER;
+    } catch (e) { return false; }
+}
+
+async function autoDeposit(method, trx) {
+    if (!(await smsReaderOnline())) {
+        toggleLoader(false);
+        return Swal.fire({ icon: 'error', title: 'সার্ভার সমস্যা', text: 'আমাদের সারভারে একটু সমস্যা হয়েছে কিছুক্ষন পর আবার ওই ট্রানজেকশন আইডি দিয়ে চেষ্টা করুন।', confirmButtonText: 'ঠিক আছে' });
+    }
+    const dup = Object.values(nfItems.tx || {}).some(t => t && /^Deposit/i.test(t.type || '') && String(t.trx || '').toUpperCase() === trx && !/reject/i.test(String(t.status || '')));
+    if (dup) { toggleLoader(false); return alertBox('warning', 'আগেই দেওয়া হয়েছে', 'এই Transaction ID দিয়ে আগেই রিকোয়েস্ট করা হয়েছে। Transaction History দেখুন।'); }
+
+    const uid = currentUser.uid;
+    const rk = push(ref(db, 'deposit_requests')).key;
+    await set(ref(db, 'deposit_requests/' + rk), {
+        uid, username: userData.username || currentUser.displayName || 'Unknown', email: currentUser.email || '',
+        amount: 0, method, trxId: trx, status: 'Pending', auto: true, date: new Date().toLocaleString(), timestamp: Date.now()
+    });
+    await addTx({ type: 'Deposit (Request)', amount: 0, method, status: 'Pending', trx, reqId: rk }).catch(() => {});
+    $('trx-' + method).value = '';
+    toggleLoader(false);
+
+    const mine = () => { const p = Swal.getPopup(); return !!(p && p.classList.contains('ba-wait')); };
+    let done = false, unsub = null, timer = null;
+    const finish = () => { done = true; if (unsub) { unsub(); unsub = null; } clearTimeout(timer); };
+    Swal.fire({ customClass: { popup: 'ba-wait' }, icon: 'info', title: 'যাচাই করা হচ্ছে...', text: 'আপনার পেমেন্ট যাচাই করা হচ্ছে। কয়েক সেকেন্ড অপেক্ষা করুন।', confirmButtonText: 'ঠিক আছে' });
+    unsub = onValue(ref(db, 'transactions/' + uid), s => {
+        if (done) return;
+        const t = Object.values(s.val() || {}).find(x => x && x.reqId === rk);
+        if (!t) return;
+        const st = String(t.status || '');
+        if (st === 'Pending') return;
+        finish();
+        if (!mine()) return;   // onno popup (Deposit সফল!) already dekhano hoyeche
+        if (/duplicate|used/i.test(st)) Swal.fire({ icon: 'error', title: 'ID আগে ব্যবহার হয়েছে', text: 'এই ট্রানজেকশন আইডি আগে ব্যবহার করা হয়েছে। নতুন পেমেন্টের সঠিক আইডি দিন।', confirmButtonText: 'ঠিক আছে' });
+        else if (/wrong|invalid|not\s*found/i.test(st)) Swal.fire({ icon: 'error', title: 'ভুল ট্রানজেকশন আইডি', text: 'আপনি ভুল ট্রানজেকশন আইডি দিয়েছেন। সঠিক আইডি দিয়ে আবার চেষ্টা করুন।', confirmButtonText: 'ঠিক আছে' });
+        else if (/reject/i.test(st)) Swal.fire({ icon: 'error', title: 'ব্যর্থ হয়েছে', text: 'এই Transaction ID দিয়ে ডিপোজিট করা যায়নি। সঠিক ID দিয়ে আবার চেষ্টা করুন।', confirmButtonText: 'ঠিক আছে' });
+        else Swal.fire({ icon: 'success', title: 'Deposit সফল!', text: '৳' + num(t.amount) + ' আপনার ওয়ালেটে যোগ হয়েছে।', confirmButtonText: 'ঠিক আছে' });
+    });
+    timer = setTimeout(() => {
+        if (done) return;
+        finish();
+        // SMS match হয়নি => ভুল Transaction ID (অথবা SMS আসতে দেরি)
+        if (mine()) Swal.fire({ icon: 'error', title: 'ভুল ট্রানজেকশন আইডি', text: 'আপনি ভুল ট্রানজেকশন আইডি দিয়েছেন। সঠিক আইডি দিয়ে আবার চেষ্টা করুন। (পেমেন্ট করে থাকলে SMS আসতে দেরি হতে পারে, কিছুক্ষণ পর Transaction History দেখুন।)', confirmButtonText: 'ঠিক আছে' });
+    }, 40000);
+}
+
+async function manualDeposit(method, trx) {
+    const { value: fv } = await Swal.fire({
+        title: 'Submit Deposit Request',
+        html: '<div style="text-align:left"><label style="font-size:13px; font-weight:700; color:#555;">Amount (TK)</label><input id="swal-dep-amount" type="number" class="swal2-input" placeholder="e.g. 100" style="margin-bottom:10px;"><label style="font-size:13px; font-weight:700; color:#555;">Transaction ID</label><input class="swal2-input" value="' + esc(trx) + '" readonly style="background:#f0f0f0;"><label style="font-size:13px; font-weight:700; color:#555; margin-top:10px; display:block;">Payment Method</label><input class="swal2-input" value="' + esc(method.toUpperCase()) + '" readonly style="background:#f0f0f0;"></div>',
+        showCancelButton: true, confirmButtonText: 'Submit Request', confirmButtonColor: '#00C851',
+        preConfirm: () => {
+            const a = Math.floor(parseFloat($('swal-dep-amount').value));
+            if (!a || a < 10) { Swal.showValidationMessage('Minimum 10 TK'); return false; }
+            return { amount: a };
+        }
+    });
+    if (!fv) return;
+    toggleLoader(true);
+    const rk = push(ref(db, 'deposit_requests')).key;
+    await set(ref(db, 'deposit_requests/' + rk), {
+        uid: currentUser.uid, username: userData.username || currentUser.displayName || 'Unknown', email: currentUser.email || '',
+        amount: fv.amount, method, trxId: trx, status: 'Pending', date: new Date().toLocaleString(), timestamp: Date.now()
+    });
+    await addTx({ type: 'Deposit (Request)', amount: fv.amount, method, status: 'Pending', trx, reqId: rk }).catch(() => {});
+    toggleLoader(false);
+    Swal.fire({ icon: 'success', title: 'Request Submitted!', text: 'অ্যাডমিন অ্যাপ্রুভ করলে আপনার ওয়ালেটে টাকা অ্যাড হবে।', confirmButtonText: 'Okay' })
+        .then(() => { $('trx-' + method).value = ''; navigate({ v: 'sub', n: 'wallet' }); });
+}
+
 window.verifyAutoPay = async function (method) {
-    if (!currentUser) return;
+    if (!currentUser || depositBusy) return;
     const trx = $('trx-' + method).value.replace(/\s+/g, '').toUpperCase();
     if (!trx) return alertBox('warning', 'Oops...', 'Transaction ID দিন');
     if (!/^[A-Z0-9]{6,20}$/.test(trx)) return alertBox('warning', 'ভুল TrxID', 'শুধু ইংরেজি অক্ষর ও সংখ্যা দিন (৬-২০ অক্ষর)।');
+    depositBusy = true; toggleLoader(true);
     try {
-        const { value: fv } = await Swal.fire({
-            title: 'Submit Deposit Request',
-            html: '<div style="text-align:left"><label style="font-size:13px; font-weight:700; color:#555;">Amount (TK)</label><input id="swal-dep-amount" type="number" class="swal2-input" placeholder="e.g. 100" style="margin-bottom:10px;"><label style="font-size:13px; font-weight:700; color:#555;">Transaction ID</label><input class="swal2-input" value="' + esc(trx) + '" readonly style="background:#f0f0f0;"><label style="font-size:13px; font-weight:700; color:#555; margin-top:10px; display:block;">Payment Method</label><input class="swal2-input" value="' + esc(method.toUpperCase()) + '" readonly style="background:#f0f0f0;"></div>',
-            showCancelButton: true, confirmButtonText: 'Submit Request', confirmButtonColor: '#00C851',
-            preConfirm: () => {
-                const a = Math.floor(parseFloat($('swal-dep-amount').value));
-                if (!a || a < 10) { Swal.showValidationMessage('Minimum 10 TK'); return false; }
-                return { amount: a };
-            }
-        });
-        if (!fv) return;
-        toggleLoader(true);
-        const rk = push(ref(db, 'deposit_requests')).key;
-        await set(ref(db, 'deposit_requests/' + rk), {
-            uid: currentUser.uid, username: userData.username || currentUser.displayName || 'Unknown', email: currentUser.email || '',
-            amount: fv.amount, method, trxId: trx, status: 'Pending', date: new Date().toLocaleString(), timestamp: Date.now()
-        });
-        await addTx({ type: 'Deposit (Request)', amount: fv.amount, method, status: 'Pending', trx, reqId: rk }).catch(() => {});
-        toggleLoader(false);
-        Swal.fire({ icon: 'success', title: 'Request Submitted!', text: 'Admin Approve করলে আপনার Balance যোগ হবে।', confirmButtonText: 'Okay' })
-            .then(() => { $('trx-' + method).value = ''; navigate({ v: 'sub', n: 'wallet' }); });
+        let on = autoPayOn;
+        try { on = (await get(ref(db, 'app_settings/auto_payment_enabled'))).val() === true; autoPayOn = on; } catch (e) {}
+        if (on) await autoDeposit(method, trx);        // Admin panel e Auto ON => amount form nai
+        else { toggleLoader(false); await manualDeposit(method, trx); }   // Auto OFF => manual submit page
     } catch (e) {
         toggleLoader(false);
         alertBox('error', 'Error', e.message || 'আবার চেষ্টা করুন।');
+    } finally {
+        depositBusy = false; toggleLoader(false);
     }
 };
 
