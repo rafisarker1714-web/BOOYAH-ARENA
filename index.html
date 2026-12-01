@@ -206,10 +206,10 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
 /* HOME */
 .home-content-wrapper{padding:15px;}
 .hero-banner{overflow:hidden;background:#fff;position:relative;}
-.slider-container{width:100%;padding-bottom:56.25%;position:relative;overflow:hidden;background:#0d0e15;}
+.slider-container{width:100%;padding-bottom:53%;position:relative;overflow:hidden;background:#0d0e15;}
 .slider-wrapper{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;transition:transform .5s ease-in-out;}
 .slide{min-width:100%;height:100%;flex-shrink:0;cursor:pointer;background:#0d0e15;}
-.slide img{width:100%;height:100%;object-fit:cover;display:block;}
+.slide img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block;}
 .slider-dots{display:flex;justify-content:center;gap:6px;padding:10px 0;background:#fff;border-bottom:1px solid #eee;position:relative;z-index:10;}
 .dot{width:8px;height:8px;background:#ddd;border-radius:50%;transition:all .3s;}
 .dot.active{background:var(--secondary);width:20px;border-radius:10px;}
@@ -880,7 +880,7 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, set, onValue, push, update, get, remove, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, set, onValue, push, update, get, remove, runTransaction, serverTimestamp, query, orderByChild, equalTo, limitToLast } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCredential, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, updatePassword, reauthenticateWithCredential, EmailAuthProvider, sendPasswordResetEmail, linkWithCredential } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const firebaseConfig = {
@@ -1243,6 +1243,7 @@ onValue(ref(db, 'app_settings'), s => {
     supportLink = d.support_link || TELEGRAM_OFFICIAL;
     shopLink = d.shop_link || '';
     autoPayOn = d.auto_payment_enabled === true;
+    applyPayMethodVisibility(d);
     referCfg = { on: d.refer_enabled === true, owner: num(d.refer_referrer_amount), friend: num(d.refer_friend_amount), min: num(d.refer_min_deposit) };
     signupCfg = { on: d.signup_bonus_enabled === true, amount: Math.max(0, num(d.signup_bonus_amount)) };
     renderSignupNote();
@@ -1266,10 +1267,7 @@ function buildBanners(list) {
         slide.className = 'slide';
         if (isUrl(b.link)) { slide.dataset.act = 'banner'; slide.dataset.link = b.link; }
         const img = document.createElement('img');
-        if (i === 0) img.onload = () => {
-            const r = img.naturalHeight / img.naturalWidth;
-            if (r) w.parentElement.style.paddingBottom = Math.min(Math.max(r * 100, 40), 80) + '%';
-        };
+
         img.src = b.img; img.onerror = () => { img.onerror = null; img.src = PLACEHOLDER; };
         slide.appendChild(img); w.appendChild(slide);
         const dot = document.createElement('div'); dot.className = 'dot' + (i === 0 ? ' active' : ''); dots.appendChild(dot);
@@ -1814,9 +1812,26 @@ window.emailRegister = async function () {
         if (!gotPhone) throw { code: 'app/phone-taken' };
 
         await updateProfile(user, { displayName: username });
+        const initialBonus = (signupCfg.on && signupCfg.amount > 0) ? signupCfg.amount : 0;
+
         await set(ref(db, 'users/' + uid), Object.assign({
-            username, email: e, phone, deposit: 0, winning: 0, total_winning: 0, usedPromo: promo || '', createdAt: Date.now()
+            username, email: e, phone, deposit: initialBonus, winning: 0, total_winning: 0, usedPromo: promo || '', createdAt: Date.now(),
+            signupBonusGiven: initialBonus > 0
         }, refUid ? { referredBy: refUid } : {}));
+
+        if (initialBonus > 0) {
+            const txKey = push(ref(db, 'transactions/' + uid)).key;
+            set(ref(db, 'transactions/' + uid + '/' + txKey), {
+                txID: txKey,
+                type: 'Bonus (Signup)',
+                amount: initialBonus,
+                method: 'Signup',
+                status: 'Success',
+                date: new Date().toLocaleString(),
+                ts: Date.now()
+            }).catch(() => {});
+        }
+
         for (const id of devIdsLimit()) await set(ref(db, 'user_devices_by_device/' + id), uid).catch(() => {});
         try { await window.FP_READY; } catch (x) {}
         for (const id of devIdsBan()) set(ref(db, 'user_devices/' + uid + '/' + id), Date.now()).catch(() => {});
@@ -1824,7 +1839,11 @@ window.emailRegister = async function () {
 
         gUser = null; regBusy = false; toggleLoader(false);
         handleAuth(auth.currentUser);
-        Swal.fire({ icon: 'success', title: 'রেজিস্ট্রেশন সম্পন্ন!', text: 'আপনার অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।' + ((signupCfg.on && signupCfg.amount > 0) ? ' সাইন-আপ বোনাস ৳' + signupCfg.amount + ' কিছুক্ষণের মধ্যেই আপনার Deposit ওয়ালেটে যোগ হবে।' : '') });
+        Swal.fire({ 
+            icon: 'success', 
+            title: 'রেজিস্ট্রেশন সম্পন্ন!', 
+            text: 'আপনার অ্যাকাউন্ট তৈরি হয়েছে!' + (initialBonus > 0 ? ' সাইন-আপ বোনাস ৳' + initialBonus + ' সরাসরি ওয়ালেটে যোগ করে দেওয়া হয়েছে।' : '') 
+        });
     } catch (err) {
         try {
             if (gotUser) await remove(ref(db, 'usernames/' + username)).catch(() => {});
@@ -2286,6 +2305,26 @@ window.switchPayTab = function (t) {
 };
 window.triggerVerify = () => window.verifyAutoPay(currentPayMethod);
 
+// Admin panel er ON/OFF onujayi bKash/Rocket/Nagad card lukano
+function applyPayMethodVisibility(d) {
+    const order = ['bkash', 'rocket', 'nagad'];
+    const enabled = order.filter(m => d['pay_' + m + '_enabled'] !== false);
+    order.forEach(m => {
+        const card = $('tab-' + m);
+        if (card) card.style.display = enabled.includes(m) ? '' : 'none';
+    });
+    const grid = document.querySelector('.am-method-grid');
+    const box = document.querySelector('.am-content-container');
+    if (!enabled.length) {
+        if (grid) grid.style.display = 'none';
+        if (box) box.innerHTML = '<div style="text-align:center; padding:40px 15px; color:#666; font-weight:700; font-size:15px;">এখন Add Money সাময়িকভাবে বন্ধ আছে। কিছুক্ষণ পর আবার চেষ্টা করুন।</div>';
+        return;
+    }
+    if (grid) grid.style.display = '';
+    // jei method select kora chilo seta off hole, prothom ON method select hobe
+    if (!enabled.includes(currentPayMethod)) window.switchPayTab(enabled[0]);
+}
+
 // ---- AUTO PAYMENT ----
 // SMS reader app Firebase e SMS_HEARTBEAT_PATH e prottek 30-60 sec e server time (ms) likhbe.
 // Client kono balance add kore na; balance Admin Panel (auto/manual) add kore.
@@ -2305,6 +2344,116 @@ async function smsReaderOnline() {
 }
 
 async function autoDeposit(method, trx) {
+    if (!(await smsReaderOnline())) {
+        toggleLoader(false);
+        return Swal.fire({ icon: 'error', title: 'সার্ভার সমস্যা', text: 'আমাদের সারভারে একটু সমস্যা হয়েছে কিছুক্ষন পর আবার ওই ট্রানজেকশন আইডি দিয়ে চেষ্টা করুন।', confirmButtonText: 'ঠিক আছে' });
+    }
+    const usedMsg = () => { toggleLoader(false); return Swal.fire({ icon: 'error', title: 'ID আগে ব্যবহার হয়েছে', text: 'এই ট্রানজেকশন আইডি আগে ব্যবহার করা হয়েছে। নতুন পেমেন্টের সঠিক আইডি দিন।', confirmButtonText: 'ঠিক আছে' }); };
+    const uid = currentUser.uid;
+    try {
+        let used = false;
+        try { used = (await get(ref(db, 'Auto Pay/' + trx))).exists(); } catch (e) {}
+        if (used) return usedMsg();
+
+        let sms = null;
+        const pick = s => s.forEach(c => { const p = c.val(); if (p && p.txid && String(p.txid).toUpperCase() === trx && num(p.amount) >= 1) sms = p; });
+        try { pick(await get(query(ref(db, 'XNXANIKPAY'), orderByChild('txid'), equalTo(trx)))); } catch (e) {}
+        if (!sms) { try { pick(await get(query(ref(db, 'XNXANIKPAY'), limitToLast(500)))); } catch (e) {} }
+        if (!sms) {
+            toggleLoader(false);
+            return Swal.fire({ icon: 'error', title: 'ভুল ট্রানজেকশন আইডি', text: 'আপনি ভুল ট্রানজেকশন আইডি দিয়েছেন। সঠিক আইডি দিয়ে আবার চেষ্টা করুন।', confirmButtonText: 'ঠিক আছে' });
+        }
+
+        // পেমেন্ট মেথড (bKash / Nagad / Rocket) ঠিক আছে কিনা যাচাই
+        const smsRaw = [sms.method, sms.sender, sms.msg, sms.message, sms.body, sms.sms, sms.title, sms.type].filter(Boolean).join(' ').toLowerCase();
+        let detectedMethod = '';
+        if (smsRaw.includes('bkash')) detectedMethod = 'bkash';
+        else if (smsRaw.includes('nagad') || smsRaw.includes('16167')) detectedMethod = 'nagad';
+        else if (smsRaw.includes('rocket') || smsRaw.includes('16216') || smsRaw.includes('dbbl')) detectedMethod = 'rocket';
+
+        const currentM = String(method || '').toLowerCase();
+        if (detectedMethod && detectedMethod !== currentM) {
+            toggleLoader(false);
+            const nameMap = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket' };
+            const correctName = nameMap[detectedMethod] || detectedMethod.toUpperCase();
+            const wrongName = nameMap[currentM] || currentM.toUpperCase();
+            return Swal.fire({
+                icon: 'error',
+                title: 'ভুল ট্রানজেকশন আইডি!',
+                text: 'আপনি ভুল ট্রানজেকশন আইডি দিয়েছেন। সঠিক আইডি দিয়ে আবার চেষ্টা করুন।',
+                confirmButtonText: 'ঠিক আছে'
+            });
+        }
+
+        const claimTx = await runTransaction(ref(db, 'Auto Pay/' + trx), c => c === null ? { usedBy: uid, time: Date.now() } : undefined);
+        if (!claimTx.committed) return usedMsg();
+
+        const amount = num(sms.amount);
+        try { await addToField('deposit', amount); }
+        catch (e) { await remove(ref(db, 'Auto Pay/' + trx)).catch(() => {}); throw e; }
+
+        set(ref(db, 'users/' + uid + '/hasDeposited'), true).catch(() => {});
+        await addTx({ type: 'Deposit (Auto)', amount, method, status: 'Success', trx }).catch(() => {});
+
+        let bonus = 0;
+        try {
+            const st = (await get(ref(db, 'app_settings'))).val() || {};
+            // Deposit Bonus যোগ করা
+            if (st.deposit_bonus_enabled === true && st.deposit_bonus_tiers) {
+                let best = null;
+                Object.values(st.deposit_bonus_tiers).forEach(t => {
+                    const mn = num(t && t.min), b = num(t && t.bonus);
+                    if (mn > 0 && b > 0 && mn <= amount && (!best || mn > best.min)) best = { min: mn, bonus: b };
+                });
+                if (best) { 
+                    await addToField('deposit', best.bonus); 
+                    bonus = best.bonus; 
+                    await addTx({ type: 'Deposit Bonus', amount: bonus, method: 'Bonus', status: 'Success' }).catch(() => {}); 
+                }
+            }
+
+            // Refer System: Admin app বন্ধ থাকলেও অটো বোনাস যাবে
+            if (st.refer_enabled === true) {
+                const uSnap = (await get(ref(db, 'users/' + uid))).val() || {};
+                const rid = uSnap.referredBy;
+                const minDep = num(st.refer_min_deposit);
+                if (rid && rid !== uid && !uSnap.refRewarded && amount >= minDep) {
+                    const rUserSnap = (await get(ref(db, 'users/' + rid))).val();
+                    if (rUserSnap && !rUserSnap.banned) {
+                        const rAmt = num(st.refer_referrer_amount);
+                        const fAmt = num(st.refer_friend_amount);
+                        const g = await runTransaction(ref(db, 'users/' + uid + '/refRewarded'), c => c ? undefined : true);
+                        if (g.committed) {
+                            if (fAmt > 0) {
+                                await addToField('deposit', fAmt);
+                                await addTx({ type: 'Referral Bonus', amount: fAmt, method: 'Refer', status: 'Success' }).catch(() => {});
+                            }
+                            if (rAmt > 0) {
+                                await runTransaction(ref(db, 'users/' + rid + '/deposit'), c => num(c) + rAmt);
+                                const rkTx = push(ref(db, 'transactions/' + rid)).key;
+                                await set(ref(db, 'transactions/' + rid + '/' + rkTx), { txID: rkTx, type: 'Referral Bonus', amount: rAmt, method: 'Refer', status: 'Success', date: new Date().toLocaleString(), ts: Date.now() }).catch(() => {});
+                            }
+                            await update(ref(db, 'referrals/' + rid + '/' + uid), { name: uSnap.username || '', rewarded: true, bonus: rAmt, friendBonus: fAmt }).catch(() => {});
+                        }
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn('Bonus/Refer Error:', e);
+        }
+
+        const rk = push(ref(db, 'deposit_requests')).key;
+        set(ref(db, 'deposit_requests/' + rk), { uid, username: userData.username || currentUser.displayName || 'Unknown', email: currentUser.email || '', amount, method, trxId: trx, status: 'Approved', auto: true, client: true, date: new Date().toLocaleString(), timestamp: Date.now() }).catch(() => {});
+
+        $('trx-' + method).value = '';
+        toggleLoader(false);
+        Swal.fire({ icon: 'success', title: 'Deposit সফল!', text: '৳' + amount + (bonus ? ' + ৳' + bonus + ' বোনাস' : '') + ' আপনার ওয়ালেটে যোগ হয়েছে।', confirmButtonText: 'ঠিক আছে' });
+    } catch (e) {
+        toggleLoader(false);
+        alertBox('error', 'Error', (e && e.message) || 'আবার চেষ্টা করুন।');
+    }
+}
+async function autoDepositOld(method, trx) {
     if (!(await smsReaderOnline())) {
         toggleLoader(false);
         return Swal.fire({ icon: 'error', title: 'সার্ভার সমস্যা', text: 'আমাদের সারভারে একটু সমস্যা হয়েছে কিছুক্ষন পর আবার ওই ট্রানজেকশন আইডি দিয়ে চেষ্টা করুন।', confirmButtonText: 'ঠিক আছে' });
@@ -2373,6 +2522,10 @@ async function manualDeposit(method, trx) {
 
 window.verifyAutoPay = async function (method) {
     if (!currentUser || depositBusy) return;
+    try {
+        const pm = (await get(ref(db, 'app_settings/pay_' + method + '_enabled'))).val();
+        if (pm === false) return alertBox('warning', 'বন্ধ আছে', 'এই পেমেন্ট মেথড এখন বন্ধ আছে। অন্য মেথড ব্যবহার করুন।');
+    } catch (e) {}
     const trx = $('trx-' + method).value.replace(/\s+/g, '').toUpperCase();
     if (!trx) return alertBox('warning', 'Oops...', 'Transaction ID দিন');
     if (!/^[A-Z0-9]{6,20}$/.test(trx)) return alertBox('warning', 'ভুল TrxID', 'শুধু ইংরেজি অক্ষর ও সংখ্যা দিন (৬-২০ অক্ষর)।');
