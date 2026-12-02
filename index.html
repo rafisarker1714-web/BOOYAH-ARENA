@@ -99,8 +99,8 @@ window.requestPushPermission = async function() {
     window.SKIP_SPLASH = skip;
     if (skip) document.documentElement.classList.add('no-splash');
 
-    window.AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%2390CAF9'/%3E%3Ccircle cx='50' cy='38' r='18' fill='white'/%3E%3Cpath d='M14 100c0-22 16-36 36-36s36 14 36 36z' fill='white'/%3E%3C/svg%3E";
-    window.PROFILE_IMG = "https://i.ibb.co/hRjjcFgC/5n.png";
+    window.AVATAR = "profile.png";
+    window.PROFILE_IMG = "profile.png";
     window.PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='110'%3E%3Crect width='160' height='110' fill='%23cfd8dc'/%3E%3Ctext x='80' y='60' font-size='16' text-anchor='middle' fill='%2390a4ae' font-family='sans-serif'%3ENo Image%3C/text%3E%3C/svg%3E";
 
     window.imgFallback = function (el) {
@@ -118,16 +118,22 @@ window.requestPushPermission = async function() {
 </script>
 
 <style>
-:root{--primary:#3F51B5;--primary-light:#E8EAF6;--secondary:#ff9800;--success:#43A047;--danger:#D32F2F;--bg-color:#f5f6fa;--wallet-gradient:linear-gradient(135deg,#2b1055,#7597de);--bkash-color:#E2136E;--rocket-color:#8C3494;--nagad-color:#F7941D;--bkash-dark:#b00e56;--rocket-dark:#6a2670;--nagad-dark:#c97612;--auth-bg-dark:#101010;--tb-h:56px;--dl-h:0px;--bar-h:calc(var(--dl-h) + var(--tb-h));}
+:root{--primary:#3F51B5;--primary-light:#E8EAF6;--secondary:#ff9800;--success:#43A047;--danger:#D32F2F;--bg-color:#f5f6fa;--wallet-gradient:linear-gradient(135deg,#2b1055,#7597de);--bkash-color:#E2136E;--rocket-color:#8C3494;--nagad-color:#F7941D;--bkash-dark:#b00e56;--rocket-dark:#6a2670;--nagad-dark:#c97612;--auth-bg-dark:#101010;--tb-h:14px;--dl-h:0px;--bar-h:calc(var(--dl-h) + var(--tb-h));}
 html:not(.is-app):not(.bar-closed){--dl-h:52px;}
 html.no-bar{--tb-h:0px;}
+html.is-play{--tb-h:56px;}
 html.no-splash #app-splash{display:none!important;}
 #apk-download-bar{display:none;}
 html:not(.is-app):not(.bar-closed) #apk-download-bar{display:flex;}
 
-/* TOP TOOLBAR (app + website duto-teii dekhabe: logo + app name + bell + wallet) */
-#app-top-header{display:flex;position:fixed;top:var(--dl-h);left:0;width:100%;height:56px;background:#fff;color:#111;align-items:center;justify-content:space-between;padding:0 10px;gap:8px;z-index:99997;box-shadow:0 1px 6px rgba(0,0,0,.12);}
-html.no-bar #app-top-header{display:none;}
+/* TOP TOOLBAR - শুধুমাত্র Play পেজে গেলে দেখাবে */
+#app-top-header{display:none;position:fixed;top:var(--dl-h);left:0;width:100%;height:56px;background:#fff;color:#111;align-items:center;justify-content:space-between;padding:0 10px;gap:8px;z-index:99997;box-shadow:0 1px 6px rgba(0,0,0,.12);}
+html.is-play #app-top-header{display:flex!important;}
+html.no-bar #app-top-header{display:none!important;}
+
+/* ক্যামেরার জন্য চিকন সাদা বর্ডার (Play ছাড়া বাকি সব পেজে দেখাবে) */
+#top-notch-spacer{position:fixed;top:var(--dl-h);left:0;width:100%;height:14px;background:#fff;z-index:99996;border-bottom:1px solid #e0e0e0;}
+html.is-play #top-notch-spacer{display:none;}
 .hdr-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;}
 .hdr-left img{width:34px;height:34px;object-fit:contain;border-radius:8px;flex-shrink:0;}
 .hdr-left span{font-size:clamp(14px,4.4vw,19px);font-weight:900;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
@@ -206,10 +212,10 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
 /* HOME */
 .home-content-wrapper{padding:15px;}
 .hero-banner{overflow:hidden;background:#fff;position:relative;}
-.slider-container{width:100%;padding-bottom:53%;position:relative;overflow:hidden;background:#0d0e15;}
-.slider-wrapper{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;transition:transform .5s ease-in-out;}
-.slide{min-width:100%;height:100%;flex-shrink:0;cursor:pointer;background:#0d0e15;}
-.slide img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block;}
+.slider-container{width:100%;aspect-ratio:16/9;position:relative;overflow:hidden;background:#0d0e15;touch-action:pan-y;}
+.slider-wrapper{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;transition:transform .35s cubic-bezier(0.25, 1, 0.5, 1);will-change:transform;}
+.slide{width:100%;min-width:100%;max-width:100%;flex:0 0 100%;height:100%;cursor:pointer;background:#0d0e15;overflow:hidden;}
+.slide img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;}
 .slider-dots{display:flex;justify-content:center;gap:6px;padding:10px 0;background:#fff;border-bottom:1px solid #eee;position:relative;z-index:10;}
 .dot{width:8px;height:8px;background:#ddd;border-radius:50%;transition:all .3s;}
 .dot.active{background:var(--secondary);width:20px;border-radius:10px;}
@@ -516,6 +522,9 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
 </div>
 
 <div id="global-loader"><div class="spinner"></div></div>
+
+<!-- ক্যামেরার জন্য চিকন সাদা সেফ-বর্ডার -->
+<div id="top-notch-spacer"></div>
 
 <!-- APP TOP TOOLBAR (shudhu APK te dekhabe) -->
 <div id="app-top-header">
@@ -909,7 +918,29 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nl = s => esc(s).replace(/\n/g, '<br>');
 const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
-const isUrl = u => /^https?:\/\//i.test(String(u || ''));
+// HTML ফাইলের ভেতরে ছবির নামের তালিকা (এখানে আপনার ফাইলের নাম সেট থাকবে)
+window.LOCAL_IMAGES = {
+    "banner1.png": "banner1.png",
+    "banner2.png": "banner2.png",
+    "banner3.png": "banner3.png",
+    "logo.png": "logo.png",
+    "profile.png": "profile.png"
+};
+
+// অ্যাডমিন প্যানেল থেকে আসা নামকে ছবিতে রূপান্তর করার ফাংশন
+const resolveImage = (imgName) => {
+    if (!imgName) return window.PLACEHOLDER;
+    const name = String(imgName).trim();
+    if (!name) return window.PLACEHOLDER;
+    if (/^https?:\/\//i.test(name)) return name;
+    if (window.LOCAL_IMAGES && window.LOCAL_IMAGES[name]) {
+        return window.LOCAL_IMAGES[name];
+    }
+    return name;
+};
+
+const isUrl = u => Boolean(u && String(u).trim().length > 0);
+const isImgValid = s => Boolean(s && String(s).trim().length > 0);
 const alertBox = (icon, title, text) => Swal.fire({ icon, title, text, confirmButtonText: 'ঠিক আছে' });
 function toggleLoader(show) { $('global-loader').classList.toggle('active', !!show); }
 function closeModals() { document.querySelectorAll('.modal.active').forEach(m => m.classList.remove('active')); }
@@ -1072,20 +1103,16 @@ const creditingSet = new Set();
 //   br.png, cs.png, cs1v1.png, cs2v2.png, headshot.png, lw.png, default.png
 function getCategoryImg(v) {
     if (!v) return PLACEHOLDER;
-    const name = String(v.name || '').toUpperCase();
-    if (IS_APP) {
-        const custom = String(v.app_img || '').trim();
-        if (/^[A-Za-z0-9_\-]+\.(png|jpe?g|webp)$/i.test(custom)) return custom;
-        const n = name.replace(/[^A-Z0-9]/g, '');
-        if (/CS.*1V(S)?1/.test(n)) return 'cs1v1.png';
-        if (/CS.*2V(S)?2/.test(n)) return 'cs2v2.png';
-        if (/HEADSHOT/.test(n)) return 'headshot.png';
-        if (/\bBR\b|BATTLE|BERMUDA/.test(name)) return 'br.png';
-        if (/\bCS\b|CLASH/.test(name)) return 'cs.png';
-        if (/\bLW\b|LONE|WOLF|1VS1/.test(name)) return 'lw.png';
-        return 'default.png';
-    }
-    return isUrl(v.img) ? v.img : PLACEHOLDER;
+    const custom = String(v.app_img || v.img || '').trim();
+    if (custom && (custom.includes('/') || custom.includes('.'))) return custom;
+    const name = String(v.name || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (/CS.*1V(S)?1/.test(name)) return 'cs1v1.png';
+    if (/CS.*2V(S)?2/.test(name)) return 'cs2v2.png';
+    if (/HEADSHOT/.test(name)) return 'headshot.png';
+    if (/BR|BATTLE|BERMUDA/.test(name)) return 'br.png';
+    if (/CS|CLASH/.test(name)) return 'cs.png';
+    if (/LW|LONE|WOLF|1VS1/.test(name)) return 'lw.png';
+    return custom || 'default.png';
 }
 
 /* ===================== NAVIGATION ===================== */
@@ -1134,6 +1161,10 @@ const SUB_MAP = {
 function renderState(st) {
     curState = st;
     closeModals();
+    // শুধুমাত্র Play (Home) পেজে গেলে টুলবার দেখাবে, বাকি সব পেজে ক্যামেরার চিকন সাদা বর্ডার দেখাবে
+    const isPlay = (st.v === 'tab' && st.n === 'home');
+    document.documentElement.classList.toggle('is-play', isPlay);
+
     // Notification page e nijer header ache, tai app toolbar hide
     document.documentElement.classList.toggle('no-bar', st.v === 'sub' && st.n === 'notifications');
     if (mdLiveTimerInterval && st.v !== 'md') { clearInterval(mdLiveTimerInterval); mdLiveTimerInterval = null; }
@@ -1232,7 +1263,13 @@ onValue(ref(db, 'app_settings'), s => {
     const d = s.val();
     if (!d) return;
     if (d.app_name) { $('splash-app-name').textContent = d.app_name; const hn = $('app-header-name'); if (hn) hn.textContent = d.app_name; }
-    if (d.app_logo && isUrl(d.app_logo)) { $('splash-logo').src = d.app_logo; const hl = $('app-header-logo'); if (hl) hl.src = d.app_logo; }
+    if (d.app_logo && String(d.app_logo).trim()) { $('splash-logo').src = d.app_logo.trim(); const hl = $('app-header-logo'); if (hl) hl.src = d.app_logo.trim(); }
+    // অ্যাডমিন প্যানেল থেকে দেওয়া প্রোফাইল ছবির নাম রিসিভ করা
+    if (d.default_profile_img && String(d.default_profile_img).trim()) {
+        window.AVATAR = d.default_profile_img.trim();
+        const pa = $('profile-avatar');
+        if (pa) pa.src = window.AVATAR;
+    }
     if (d.notice) $('dynamic-notice').textContent = d.notice;
     if (d.bkash_number) $('bkash-num-display').textContent = d.bkash_number;
     if (d.nagad_number) $('nagad-num-display').textContent = d.nagad_number;
@@ -1261,26 +1298,75 @@ onValue(ref(db, 'app_settings'), s => {
 function buildBanners(list) {
     const w = $('banner-slider-wrapper'), dots = $('slider-dots');
     w.innerHTML = ''; dots.innerHTML = '';
-    const banners = list.filter(b => b && isUrl(b.img));
+    const banners = (list || []).filter(b => b && String(b.img || '').trim());
+    if (!banners.length) return;
+
     banners.forEach((b, i) => {
         const slide = document.createElement('div');
         slide.className = 'slide';
-        if (isUrl(b.link)) { slide.dataset.act = 'banner'; slide.dataset.link = b.link; }
+        if (b.link && String(b.link).trim()) { slide.dataset.act = 'banner'; slide.dataset.link = b.link.trim(); }
         const img = document.createElement('img');
-
-        img.src = b.img; img.onerror = () => { img.onerror = null; img.src = PLACEHOLDER; };
-        slide.appendChild(img); w.appendChild(slide);
-        const dot = document.createElement('div'); dot.className = 'dot' + (i === 0 ? ' active' : ''); dots.appendChild(dot);
+        img.src = b.img.trim();
+        img.onerror = () => { img.onerror = null; img.src = PLACEHOLDER; };
+        slide.appendChild(img);
+        w.appendChild(slide);
+        const dot = document.createElement('div');
+        dot.className = 'dot' + (i === 0 ? ' active' : '');
+        dot.onclick = () => goToSlide(i);
+        dots.appendChild(dot);
     });
-    slideIndex = 0; w.style.transform = 'translateX(0)';
+
+    slideIndex = 0;
+    const updateSlider = () => {
+        w.style.transform = 'translateX(-' + (slideIndex * 100) + '%)';
+        dots.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === slideIndex));
+    };
+
+    const goToSlide = (idx) => {
+        slideIndex = (idx + banners.length) % banners.length;
+        updateSlider();
+    };
+
+    updateSlider();
+
+    // অটো স্লাইডার
     if (slideInterval) clearInterval(slideInterval);
-    if (banners.length > 1) {
-        slideInterval = setInterval(() => {
-            slideIndex = (slideIndex + 1) % banners.length;
-            w.style.transform = 'translateX(-' + (slideIndex * 100) + '%)';
-            dots.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === slideIndex));
-        }, 3000);
-    }
+    const startAuto = () => {
+        if (banners.length > 1) {
+            slideInterval = setInterval(() => {
+                slideIndex = (slideIndex + 1) % banners.length;
+                updateSlider();
+            }, 3500);
+        }
+    };
+    startAuto();
+
+    // 👉 আঙুল দিয়ে ডানে-বামে টেনে (Touch Swipe) ব্যানার চেঞ্জ করার কোড
+    const container = w.parentElement;
+    let touchStartX = 0, touchEndX = 0, isTouching = false;
+
+    container.ontouchstart = (e) => {
+        if (slideInterval) clearInterval(slideInterval);
+        touchStartX = e.touches[0].clientX;
+        isTouching = true;
+    };
+
+    container.ontouchmove = (e) => {
+        if (!isTouching) return;
+        touchEndX = e.touches[0].clientX;
+    };
+
+    container.ontouchend = () => {
+        if (!isTouching) return;
+        isTouching = false;
+        const diff = touchEndX - touchStartX;
+        if (Math.abs(diff) > 40 && touchEndX !== 0) {
+            if (diff < 0) goToSlide(slideIndex + 1); // বামে টানলে পরের ব্যানার
+            else goToSlide(slideIndex - 1);          // ডানে টানলে আগের ব্যানার
+        }
+        touchStartX = 0; touchEndX = 0;
+        startAuto();
+    };
 }
 
 /* ===================== NOTIFICATIONS PAGE ===================== */
@@ -2443,7 +2529,7 @@ async function autoDeposit(method, trx) {
         }
 
         const rk = push(ref(db, 'deposit_requests')).key;
-        set(ref(db, 'deposit_requests/' + rk), { uid, username: userData.username || currentUser.displayName || 'Unknown', email: currentUser.email || '', amount, method, trxId: trx, status: 'Approved', auto: true, client: true, date: new Date().toLocaleString(), timestamp: Date.now() }).catch(() => {});
+        set(ref(db, 'deposit_requests/' + rk), { uid, username: userData.username || currentUser.displayName || 'Unknown', email: currentUser.email || '', amount, method, trxId: trx, status: 'Approved', auto: true, client: true, date: new Date().toLocaleString(), timestamp: Date.now() }).then(() => notifyDepositPush(rk)).catch(() => {});
 
         $('trx-' + method).value = '';
         toggleLoader(false);
@@ -2453,6 +2539,20 @@ async function autoDeposit(method, trx) {
         alertBox('error', 'Error', (e && e.message) || 'আবার চেষ্টা করুন।');
     }
 }
+// Auto deposit hole Cloudflare Worker ke diye push pathano
+function notifyDepositPush(reqId) {
+    try {
+        if (!currentUser) return;
+        currentUser.getIdToken().then(t =>
+            fetch("https://booyah-push.booyaharenasupport.workers.dev", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ reqId: reqId, token: t })
+            })
+        ).catch(() => {});
+    } catch (e) {}
+}
+
 async function autoDepositOld(method, trx) {
     if (!(await smsReaderOnline())) {
         toggleLoader(false);
