@@ -566,7 +566,7 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
             <div class="auth-checkbox-row"><input type="checkbox" id="login-terms" checked><span>I agree to the Terms and Conditions and Privacy Policy</span></div>
             <button class="auth-black-btn" onclick="window.emailLogin()">Sign In</button>
             <div class="auth-forget-link" onclick="window.toggleAuthMode('forgot')">Forget Password ?</div>
-            <div class="auth-footer-link">Im a new user <span onclick="window.toggleAuthMode('register')">Register Now</span></div>
+            <div class="auth-footer-link">I'm a new user <span onclick="window.toggleAuthMode('register')">Register Now</span></div>
         </div>
     </div>
     <div id="register-container" style="width:100%;display:none;flex-direction:column;flex:1;">
@@ -2474,7 +2474,7 @@ async function autoDeposit(method, trx) {
         set(ref(db, 'users/' + uid + '/hasDeposited'), true).catch(() => {});
         await addTx({ type: 'Deposit (Auto)', amount, method, status: 'Success', trx }).catch(() => {});
 
-        let bonus = 0;
+        let bonus = 0, friendBonus = 0;
         try {
             const st = (await get(ref(db, 'app_settings'))).val() || {};
             // Deposit Bonus যোগ করা
@@ -2504,7 +2504,7 @@ async function autoDeposit(method, trx) {
                         const g = await runTransaction(ref(db, 'users/' + uid + '/refRewarded'), c => c ? undefined : true);
                         if (g.committed) {
                             if (fAmt > 0) {
-                                await addToField('deposit', fAmt);
+                                await addToField('deposit', fAmt); friendBonus = fAmt;
                                 await addTx({ type: 'Referral Bonus', amount: fAmt, method: 'Refer', status: 'Success' }).catch(() => {});
                             }
                             if (rAmt > 0) {
@@ -2522,7 +2522,7 @@ async function autoDeposit(method, trx) {
         }
 
         const rk = push(ref(db, 'deposit_requests')).key;
-        set(ref(db, 'deposit_requests/' + rk), { uid, username: userData.username || currentUser.displayName || 'Unknown', email: currentUser.email || '', amount, method, trxId: trx, status: 'Approved', auto: true, client: true, date: new Date().toLocaleString(), timestamp: Date.now() }).then(() => notifyDepositPush(rk)).catch(() => {});
+        set(ref(db, 'deposit_requests/' + rk), { uid, username: userData.username || currentUser.displayName || 'Unknown', email: currentUser.email || '', amount, method, trxId: trx, status: 'Approved', auto: true, client: true, bonus: bonus, friendBonus: friendBonus, date: new Date().toLocaleString(), timestamp: Date.now() }).then(() => notifyDepositPush(rk)).catch(() => {});
 
         $('trx-' + method).value = '';
         toggleLoader(false);
