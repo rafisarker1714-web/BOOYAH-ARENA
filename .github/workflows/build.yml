@@ -214,6 +214,7 @@ jobs:
 
               private WebView webView;
               private SwipeRefreshLayout swipe;
+              private boolean freshLaunch = true;
 
               @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
               @Override
@@ -296,6 +297,20 @@ jobs:
                       runOnUiThread(() -> OneSignal.logout());
                   }
 
+                  // app kete abar dhukle (notun Activity) true, swipe-refresh e false => splash thik somoy dekhabe
+                  @JavascriptInterface
+                  public boolean isFreshLaunch() {
+                      boolean f = freshLaunch;
+                      freshLaunch = false;
+                      return f;
+                  }
+
+                  // banner drag cholar somoy upor theke tana-refresh bondho rakhe
+                  @JavascriptInterface
+                  public void lockRefresh(boolean lock) {
+                      runOnUiThread(() -> swipe.setEnabled(!lock));
+                  }
+
                   @JavascriptInterface
                   public String getDeviceId() {
                       return Settings.Secure.getString(
@@ -303,6 +318,19 @@ jobs:
                           Settings.Secure.ANDROID_ID
                       );
                   }
+              }
+
+              @Override
+              protected void onDestroy() {
+                  if (webView != null) {
+                      try {
+                          swipe.removeView(webView);
+                          webView.stopLoading();
+                          webView.destroy();
+                      } catch (Exception e) { }
+                      webView = null;
+                  }
+                  super.onDestroy();
               }
 
               @Override
