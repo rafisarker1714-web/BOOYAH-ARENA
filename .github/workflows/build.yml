@@ -147,6 +147,7 @@ jobs:
               <application
                   android:name=".App"
                   android:allowBackup="false"
+                  android:debuggable="false"
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher"
                   android:label="BOOYAH ARENA"
@@ -240,6 +241,10 @@ jobs:
                   settings.setAllowContentAccess(true);
 
                   webView.addJavascriptInterface(new Bridge(), "Android");
+                  WebView.setWebContentsDebuggingEnabled(false);
+                  webView.setLongClickable(false);
+                  webView.setOnLongClickListener(v -> true);
+                  webView.setHapticFeedbackEnabled(false);
 
                   webView.setWebViewClient(new WebViewClient() {
                       @Override
