@@ -31,10 +31,11 @@ public final class Updater {
             "https://github.com/USER/REPO/releases/latest/download/version.json";
 
     private static File pendingApk;
-    private static boolean busy;
+    private static volatile boolean busy;
 
     private Updater() {}
 
+    /** Runs on cold start. Every newer build is mandatory: there is no way to skip it. */
     public static void check(Activity activity) {
         if (busy) return;
         new Thread(() -> {
@@ -46,13 +47,7 @@ public final class Updater {
                 String sha256 = info.getString("sha256");
                 String notes = info.optString("notes", "");
                 if (!url.startsWith("https://")) return;
-                ui(activity, () -> new AlertDialog.Builder(activity)
-                        .setTitle("New update available")
-                        .setMessage(notes)
-                        .setCancelable(false)
-                        .setPositiveButton("Download", (d, w) -> download(activity, url, sha256))
-                        .setNegativeButton("Later", null)
-                        .show());
+                ui(activity, () -> showPrompt(activity, url, sha256, notes, null));
             } catch (Exception e) {
                 android.util.Log.w("Updater", "check failed", e);
             }
@@ -61,18 +56,43 @@ public final class Updater {
 
     /** Continues the install after the user returns from the permission screen. */
     public static void onResume(Activity activity) {
-        if (pendingApk == null || !canInstall(activity)) return;
-        File apk = pendingApk;
-        pendingApk = null;
-        install(activity, apk);
+        if (pendingApk == null) return;
+        if (canInstall(activity)) {
+            File apk = pendingApk;
+            pendingApk = null;
+            install(activity, apk);
+        } else {
+            // Came back from settings without allowing installs. Update is still mandatory, so ask again.
+            new AlertDialog.Builder(activity)
+                    .setTitle("Install permission needed")
+                    .setMessage("Allow installs from BOOYAH ARENA to finish the update.")
+                    .setCancelable(false)
+                    .setPositiveButton("Open settings", (d, w) -> install(activity, pendingApk))
+                    .show();
+        }
     }
 
-    private static void download(Activity activity, String url, String sha256) {
+    /** Non-dismissable: back button and outside taps do nothing. There is no "Later" button. */
+    private static void showPrompt(Activity activity, String url, String sha256, String notes, String error) {
+        String message = (error == null) ? notes : error + "\n\n" + notes;
+        new AlertDialog.Builder(activity)
+                .setTitle("New update available")
+                .setMessage(message)
+                .setCancelable(false)
+                .setPositiveButton(error == null ? "Download" : "Retry", (d, w) -> {
+                    if (busy) return;
+                    d.dismiss();
+                    download(activity, url, sha256, notes);
+                })
+                .show();
+    }
+
+    private static void download(Activity activity, String url, String sha256, String notes) {
         busy = true;
         ProgressBar bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         bar.setPadding(48, 32, 48, 32);
-        AlertDialog dialog = new AlertDialog.Builder(activity)
+        AlertDialog progress = new AlertDialog.Builder(activity)
                 .setTitle("Downloading...")
                 .setView(bar)
                 .setCancelable(false)
@@ -111,15 +131,17 @@ public final class Updater {
                     throw new IOException("wrong package");
 
                 ui(activity, () -> {
-                    dialog.dismiss();
+                    progress.dismiss();
                     install(activity, apk);
                 });
             } catch (Exception e) {
                 android.util.Log.e("Updater", "download failed", e);
                 apk.delete();
+                String reason = String.valueOf(e.getMessage());
                 ui(activity, () -> {
-                    dialog.dismiss();
-                    Toast.makeText(activity, "Update failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    progress.dismiss();
+                    // Still mandatory: bring the prompt back with Retry instead of dropping the user on the old build.
+                    showPrompt(activity, url, sha256, notes, "Update failed: " + reason);
                 });
             } finally {
                 busy = false;
