@@ -65,6 +65,25 @@ window.requestPushPermission = async function() {
 };
 </script>
 
+<!--
+ APK IMAGE LIST: ei sob file repo root-e thakte hobe (workflow APK assets-e copy kore).
+   splash.png        Splash screen logo (admin: Splash Logo field diye onno naam deoa jay)
+   logo.png          Header logo (admin: App Logo field diye onno naam deoa jay) - repo-te ache
+   icon_android.png  Android icon
+   icon_support.png  Support (Telegram) floating button
+   nav_play.png      Bottom nav: Play
+   nav_matches.png   Bottom nav: Matches
+   nav_result.png    Bottom nav: Result
+   nav_shop.png      Bottom nav: Shop
+   nav_profile.png   Bottom nav: Profile
+   topup.png         Shop: Diamond Topup banner
+   icon_join.png     Learn: How to join a match
+   icon_roomid.png   Learn: How to get Room ID
+   bkash.png         bKash logo (payment + withdraw)
+   rocket.png        Rocket logo (payment + withdraw)
+   nagad.png         Nagad logo (payment + withdraw)
+   icon_withdraw.png Withdraw balance card icon
+-->
 <!-- EARLY SCRIPT: APK/Browser detection, fallback images, splash safety -->
 <script>
 (function () {
@@ -510,7 +529,7 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
 <div id="app-splash">
     <div class="splash-logo-wrapper">
         <div class="splash-ring"></div>
-        <div class="splash-logo-box"><img id="splash-logo" src="https://i.ibb.co/yFrqnRqM/file-000000003f708211b17a880f7b3cd85a.png" alt="Logo" onerror="this.style.display='none'"></div>
+        <div class="splash-logo-box"><img id="splash-logo" src="splash.png" alt="Logo" onerror="this.style.display='none'"></div>
     </div>
     <div class="splash-app-name" id="splash-app-name">BOOYAH ARENA</div>
     <div class="splash-version">2.0</div>
@@ -533,7 +552,7 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
 <!-- APP TOP TOOLBAR (shudhu APK te dekhabe) -->
 <div id="app-top-header">
     <div class="hdr-left">
-        <img id="app-header-logo" src="https://i.ibb.co/yFrqnRqM/file-000000003f708211b17a880f7b3cd85a.png" alt="" onerror="this.style.display='none'">
+        <img id="app-header-logo" src="logo.png" alt="" onerror="this.style.display='none'">
         <span id="app-header-name">BOOYAH ARENA</span>
     </div>
     <div id="hdr-right">
@@ -544,7 +563,7 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
 
 <div id="apk-download-bar" style="position:fixed;top:0;left:0;width:100%;height:52px;background:#12121c;color:white;align-items:center;justify-content:space-between;padding:0 12px;z-index:99998;box-shadow:0 3px 10px rgba(0,0,0,.5);border-bottom:2px solid #ff9800;">
     <div style="display:flex;align-items:center;gap:8px;">
-        <img src="https://cdn-icons-png.flaticon.com/512/226/226770.png" style="width:24px;height:24px;" alt="Android">
+        <img src="icon_android.png" data-img="android" style="width:24px;height:24px;" alt="Android">
         <div style="line-height:1.2;"><div style="font-size:12px;font-weight:800;color:#fff;">BOOYAH ARENA APP</div><div style="font-size:9px;color:#aaa;">সেরা অভিজ্ঞতার জন্য অ্যাপ নামান</div></div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
@@ -553,7 +572,7 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
     </div>
 </div>
 
-<div class="fab-telegram" onclick="window.openSupport()"><img src="https://img.icons8.com/?size=100&id=yjJvTQzQoKEy&format=png&color=000000" alt="Support"></div>
+<div class="fab-telegram" onclick="window.openSupport()"><img src="icon_support.png" data-img="support" alt="Support"></div>
 
 <!-- AUTH VIEW -->
 <div id="auth-view">
@@ -598,7 +617,7 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
 <main id="main-content" style="display:none;">
 
     <section id="tab-shop-view" class="app-section">
-        <div class="shop-image-container" onclick="window.openShopLink()"><img src="https://i.supaimg.com/2fd5424a-9f20-4ccb-ac8d-d5e07a42aafa.png" alt="Diamond Topup" onerror="imgFallback(this)"></div>
+        <div class="shop-image-container" onclick="window.openShopLink()"><img src="topup.png" data-img="topup" alt="Diamond Topup" onerror="imgFallback(this)"></div>
         <div class="shop-text">১০০% বিশ্বাসের সাথে ডায়মন্ড টপআপ করতে উপরের ছবিতে ক্লিক করুন ☝️☝️☝️</div>
     </section>
 
@@ -780,8 +799,8 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
             <div class="wallet-section-title"><i class="fas fa-info-circle"></i> Learn and Support</div>
             <div class="learn-list">
                 <div class="learn-item" onclick="window.openVideo('addMoney')"><div class="qa-info"><div class="li-icon"><i class="fas fa-gamepad"></i></div><div class="qa-text"><div>How to add money?</div><div>কিভাবে টাকা অ্যাড করবেন</div></div></div><i class="fas fa-chevron-right" style="color:#ccc;"></i></div>
-                <div class="learn-item" onclick="window.openVideo('howPlay')"><div class="qa-info"><div class="li-icon"><img src="https://cdn-icons-png.flaticon.com/512/3063/3063205.png" width="40" alt=""></div><div class="qa-text"><div>How to join a match?</div><div>কিভাবে ম্যাচে জয়েন করবেন</div></div></div><i class="fas fa-chevron-right" style="color:#ccc;"></i></div>
-                <div class="learn-item" onclick="window.openVideo('getRoom')"><div class="qa-info"><div class="li-icon"><img src="https://cdn-icons-png.flaticon.com/512/1256/1256650.png" width="40" alt=""></div><div class="qa-text"><div>How to get Room ID?</div><div>কিভাবে রুম আইডি পাবেন</div></div></div><i class="fas fa-chevron-right" style="color:#ccc;"></i></div>
+                <div class="learn-item" onclick="window.openVideo('howPlay')"><div class="qa-info"><div class="li-icon"><img src="icon_join.png" data-img="join" width="40" alt=""></div><div class="qa-text"><div>How to join a match?</div><div>কিভাবে ম্যাচে জয়েন করবেন</div></div></div><i class="fas fa-chevron-right" style="color:#ccc;"></i></div>
+                <div class="learn-item" onclick="window.openVideo('getRoom')"><div class="qa-info"><div class="li-icon"><img src="icon_roomid.png" data-img="roomid" width="40" alt=""></div><div class="qa-text"><div>How to get Room ID?</div><div>কিভাবে রুম আইডি পাবেন</div></div></div><i class="fas fa-chevron-right" style="color:#ccc;"></i></div>
             </div>
         </div>
     </section>
@@ -790,9 +809,9 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
         <div class="back-nav" onclick="window.goBack()"><i class="fas fa-arrow-left"></i> Add Money</div>
         <div id="bonus-banner" style="display:none;margin:12px;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,#ff9800,#ff5722);color:#fff;"></div>
         <div class="am-method-grid">
-            <div class="am-card active" id="tab-bkash" onclick="window.switchPayTab('bkash')"><i class="fas fa-check-circle am-check"></i><img src="https://i.ibb.co.com/qF1xD5xj/image-search-1769091253468.png" alt="bKash"><span>bKash</span></div>
-            <div class="am-card" id="tab-rocket" onclick="window.switchPayTab('rocket')"><i class="fas fa-check-circle am-check"></i><img src="https://i.ibb.co.com/MDt4TzDf/image-search-1769091463880.png" alt="Rocket"><span>Rocket</span></div>
-            <div class="am-card" id="tab-nagad" onclick="window.switchPayTab('nagad')"><i class="fas fa-check-circle am-check"></i><img src="https://i.ibb.co.com/4gmdTj1f/image-search-1769091285966.png" alt="Nagad"><span>Nagad</span></div>
+            <div class="am-card active" id="tab-bkash" onclick="window.switchPayTab('bkash')"><i class="fas fa-check-circle am-check"></i><img src="bkash.png" data-img="bkash" alt="bKash"><span>bKash</span></div>
+            <div class="am-card" id="tab-rocket" onclick="window.switchPayTab('rocket')"><i class="fas fa-check-circle am-check"></i><img src="rocket.png" data-img="rocket" alt="Rocket"><span>Rocket</span></div>
+            <div class="am-card" id="tab-nagad" onclick="window.switchPayTab('nagad')"><i class="fas fa-check-circle am-check"></i><img src="nagad.png" data-img="nagad" alt="Nagad"><span>Nagad</span></div>
         </div>
         <div class="am-content-container">
             <div id="content-bkash" class="am-box bkash">
@@ -823,13 +842,13 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
     <section id="withdraw-view" class="app-section">
         <div class="back-nav dark-mode" onclick="window.goBack()"><i class="fas fa-arrow-left"></i> Withdraw Money</div>
         <div class="withdraw-new-container">
-            <div class="withdraw-balance-card"><div class="wb-icon"><img src="https://cdn-icons-png.flaticon.com/512/855/855279.png" alt=""></div><div class="wb-label">Available (Winning) Balance</div><div class="wb-amount">BDT <span id="withdraw-available">0</span></div></div>
+            <div class="withdraw-balance-card"><div class="wb-icon"><img src="icon_withdraw.png" data-img="withdraw" alt=""></div><div class="wb-label">Available (Winning) Balance</div><div class="wb-amount">BDT <span id="withdraw-available">0</span></div></div>
             <div class="withdraw-section-box">
                 <div class="wsb-title"><i class="fas fa-wallet"></i> Select Payment Method</div>
                 <div class="method-grid">
-                    <div class="method-card active" onclick="window.selectWithdrawMethod(this,'bKash')"><img src="https://i.ibb.co.com/qF1xD5xj/image-search-1769091253468.png" alt=""><span>bKash</span></div>
-                    <div class="method-card" onclick="window.selectWithdrawMethod(this,'Nagad')"><img src="https://i.ibb.co.com/4gmdTj1f/image-search-1769091285966.png" alt=""><span>Nagad</span></div>
-                    <div class="method-card" onclick="window.selectWithdrawMethod(this,'Rocket')"><img src="https://i.ibb.co.com/MDt4TzDf/image-search-1769091463880.png" alt=""><span>Rocket</span></div>
+                    <div class="method-card active" onclick="window.selectWithdrawMethod(this,'bKash')"><img src="bkash.png" data-img="bkash" alt=""><span>bKash</span></div>
+                    <div class="method-card" onclick="window.selectWithdrawMethod(this,'Nagad')"><img src="nagad.png" data-img="nagad" alt=""><span>Nagad</span></div>
+                    <div class="method-card" onclick="window.selectWithdrawMethod(this,'Rocket')"><img src="rocket.png" data-img="rocket" alt=""><span>Rocket</span></div>
                 </div>
                 <input type="hidden" id="withdraw-method" value="bKash">
             </div>
@@ -870,11 +889,11 @@ html.is-app .auth-top-section{height:24vh;min-height:130px;}
 </main>
 
 <div class="tab-bar hidden" id="tab-bar-ref">
-    <div class="tab-item" onclick="window.showTab('shop')" id="nav-shop"><div class="tab-icon-box"><img src="https://img.icons8.com/?size=100&id=x5pyLTwajYMT&format=png&color=000000" alt=""></div><span>Shop</span></div>
-    <div class="tab-item active" onclick="window.showTab('home')" id="nav-home"><div class="tab-icon-box"><img src="https://img.icons8.com/?size=100&id=cdTzm4ndoVu4&format=png&color=000000" alt=""></div><span>Play</span></div>
-    <div class="tab-item" onclick="window.showTab('mymatches')" id="nav-mymatches"><div class="tab-icon-box"><img src="https://img.icons8.com/?size=100&id=qbPAZjbNRPIS&format=png&color=000000" alt=""></div><span>Matches</span></div>
-    <div class="tab-item" onclick="window.showTab('result')" id="nav-result"><div class="tab-icon-box"><img src="https://img.icons8.com/?size=100&id=MyHVj8kpSfdv&format=png&color=000000" alt=""></div><span>Result</span></div>
-    <div class="tab-item" onclick="window.showTab('profile')" id="nav-profile"><div class="tab-icon-box"><img src="https://img.icons8.com/?size=100&id=xyyjPRvu3CUP&format=png&color=000000" alt=""></div><span>Profile</span></div>
+    <div class="tab-item" onclick="window.showTab('shop')" id="nav-shop"><div class="tab-icon-box"><img src="nav_shop.png" data-img="nav_shop" alt=""></div><span>Shop</span></div>
+    <div class="tab-item active" onclick="window.showTab('home')" id="nav-home"><div class="tab-icon-box"><img src="nav_play.png" data-img="nav_play" alt=""></div><span>Play</span></div>
+    <div class="tab-item" onclick="window.showTab('mymatches')" id="nav-mymatches"><div class="tab-icon-box"><img src="nav_matches.png" data-img="nav_matches" alt=""></div><span>Matches</span></div>
+    <div class="tab-item" onclick="window.showTab('result')" id="nav-result"><div class="tab-icon-box"><img src="nav_result.png" data-img="nav_result" alt=""></div><span>Result</span></div>
+    <div class="tab-item" onclick="window.showTab('profile')" id="nav-profile"><div class="tab-icon-box"><img src="nav_profile.png" data-img="nav_profile" alt=""></div><span>Profile</span></div>
 </div>
 
 <div id="startup-modal" class="modal"><div class="startup-modal-box"><div style="font-weight:900;font-size:18px;margin-bottom:10px;">আসসালামু আলাইকুম 😍</div><div id="startup-popup-content" class="startup-content"></div><button class="startup-btn" onclick="document.getElementById('startup-modal').classList.remove('active')">Okay</button></div></div>
@@ -1260,6 +1279,8 @@ document.addEventListener('click', e => {
 })();
 
 /* ===================== PUBLIC SETTINGS ===================== */
+// Logo src badle fallback flag reset kore, jate admin er naam bhul hole online fallback abar kaj kore
+function setLogo(el, src) { if (!el) return; el.dataset.fb = ''; el.style.display = ''; el.src = src; }
 let slideIndex = 0, slideInterval = null, popupShown = false;
 let serverOffset = 0;
 onValue(ref(db, '.info/serverTimeOffset'), s => { serverOffset = num(s.val()); });
@@ -1267,7 +1288,16 @@ onValue(ref(db, 'app_settings'), s => {
     const d = s.val();
     if (!d) return;
     if (d.app_name) { $('splash-app-name').textContent = d.app_name; const hn = $('app-header-name'); if (hn) hn.textContent = d.app_name; }
-    if (d.app_logo && String(d.app_logo).trim()) { $('splash-logo').src = d.app_logo.trim(); const hl = $('app-header-logo'); if (hl) hl.src = d.app_logo.trim(); }
+    // app_logo => header logo (logo.png); splash_logo => splash screen (splash.png)
+    if (d.app_logo && String(d.app_logo).trim()) setLogo($('app-header-logo'), d.app_logo.trim());
+    if (d.splash_logo && String(d.splash_logo).trim()) setLogo($('splash-logo'), d.splash_logo.trim());
+    // Admin panel theke image naam (app_settings.images): khali hole HTML er default file
+    const imgNames = d.images || {};
+    document.querySelectorAll('[data-img]').forEach(el => {
+        if (!el.dataset.def) el.dataset.def = el.getAttribute('src');
+        const v = String(imgNames[el.dataset.img] || '').trim();
+        setLogo(el, v || el.dataset.def);
+    });
     // অ্যাডমিন প্যানেল থেকে দেওয়া প্রোফাইল ছবির নাম রিসিভ করা
     if (d.default_profile_img && String(d.default_profile_img).trim()) {
         window.AVATAR = d.default_profile_img.trim();
@@ -2633,6 +2663,7 @@ window.verifyAutoPay = async function (method) {
     try {
         let on = autoPayOn;
         try { on = (await get(ref(db, 'app_settings/auto_payment_enabled'))).val() === true; autoPayOn = on; } catch (e) {}
+        if (on && !(await smsReaderOnline())) on = false;   // SMS reader band => auto OFF, manual form e jabe
         if (on) await autoDeposit(method, trx);        // Admin panel e Auto ON => amount form nai
         else { toggleLoader(false); await manualDeposit(method, trx); }   // Auto OFF => manual submit page
     } catch (e) {
@@ -2671,7 +2702,7 @@ window.submitWithdraw = async function () {
         await addTx({ type: 'Withdraw', amount: am, number: numb, method: met, status: 'Pending', deducted: true, v: 2, requestedAt: Date.now(), uid: currentUser.uid, username: userData.username || '' });
         toggleLoader(false); withdrawing = false;
         $('withdraw-amount').value = '';
-        Swal.fire({ icon: 'success', title: 'Request Submitted!', text: 'আপনার ' + am + ' TK Withdraw Request পাঠানো হয়েছে। টাকা Winning ব্যালেন্স থেকে কেটে রাখা হয়েছে। Admin Reject করলে ফেরত পাবেন।', confirmButtonText: 'ঠিক আছে', confirmButtonColor: '#00C851' })
+        Swal.fire({ icon: 'success', title: 'Request Submitted!', text: 'আপনার ' + am + ' TK Withdraw Request পাঠানো হয়েছে।', confirmButtonText: 'ঠিক আছে', confirmButtonColor: '#00C851' })
             .then(() => navigate({ v: 'sub', n: 'wallet' }));
     } catch (e) {
         // request save na hole taka ferot
