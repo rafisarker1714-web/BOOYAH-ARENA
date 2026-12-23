@@ -2,10 +2,17 @@ name: Build APK
 
 on:
   workflow_dispatch:
+    inputs:
+      notes:
+        description: "Update e ki notun"
+        required: true
   push:
     branches:
       - main
       - master
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -41,6 +48,7 @@ jobs:
           mkdir -p app/src/main/assets
           mkdir -p app/src/main/java/com/booyaharena
           mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/xml
           mkdir -p app/src/main/res/mipmap-hdpi
           mkdir -p app/src/main/res/mipmap-mdpi
           mkdir -p app/src/main/res/mipmap-xhdpi
@@ -118,9 +126,25 @@ jobs:
                   applicationId "com.booyaharena"
                   minSdk 23
                   targetSdk 34
-                  versionCode 1
-                  versionName "2.0"
+                  versionCode System.getenv("APP_VERSION_CODE").toInteger()
+                  versionName "2." + System.getenv("APP_VERSION_CODE")
               }
+
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("KEYSTORE_FILE"))
+                      storeType "pkcs12"
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias "booyah"
+                      keyPassword System.getenv("KEYSTORE_PASSWORD")
+                  }
+              }
+
+              buildTypes {
+                  release { signingConfig signingConfigs.release }
+              }
+
+              lint { checkReleaseBuilds false }
 
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -143,11 +167,11 @@ jobs:
               <uses-permission android:name="android.permission.INTERNET"/>
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 
               <application
                   android:name=".App"
                   android:allowBackup="false"
-                  android:debuggable="false"
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher"
                   android:label="BOOYAH ARENA"
@@ -165,6 +189,16 @@ jobs:
                       </intent-filter>
 
                   </activity>
+
+                  <provider
+                      android:name="androidx.core.content.FileProvider"
+                      android:authorities="${applicationId}.updates"
+                      android:exported="false"
+                      android:grantUriPermissions="true">
+                      <meta-data
+                          android:name="android.support.FILE_PROVIDER_PATHS"
+                          android:resource="@xml/update_paths"/>
+                  </provider>
               </application>
           </manifest>
           EOF
@@ -241,10 +275,6 @@ jobs:
                   settings.setAllowContentAccess(true);
 
                   webView.addJavascriptInterface(new Bridge(), "Android");
-                  WebView.setWebContentsDebuggingEnabled(false);
-                  webView.setLongClickable(false);
-                  webView.setOnLongClickListener(v -> true);
-                  webView.setHapticFeedbackEnabled(false);
 
                   webView.setWebViewClient(new WebViewClient() {
                       @Override
@@ -271,6 +301,13 @@ jobs:
                   OneSignal.getNotifications().requestPermission(true, Continue.none());
 
                   webView.loadUrl("file:///android_asset/index.html");
+                  Updater.check(this);
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  Updater.onResume(this);
               }
 
               private void openExternal(String url) {
@@ -349,6 +386,16 @@ jobs:
           }
           EOF
 
+          cp Updater.java app/src/main/java/com/booyaharena/
+          sed -i "s#USER/REPO#${GITHUB_REPOSITORY}#" app/src/main/java/com/booyaharena/Updater.java
+
+          cat > app/src/main/res/xml/update_paths.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths>
+              <cache-path name="updates" path="."/>
+          </paths>
+          EOF
+
           cat > app/src/main/res/values/styles.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
@@ -371,11 +418,45 @@ jobs:
           done
 
       - name: Build APK
-        run: gradle assembleDebug --stacktrace
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "ERROR: KEYSTORE_B64 / KEYSTORE_PASSWORD secret nei"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/booyah.p12"
+          export KEYSTORE_FILE="$RUNNER_TEMP/booyah.p12"
+          export APP_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))
+          gradle assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk BOOYAH-ARENA.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: BOOYAH-ARENA-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: BOOYAH-ARENA.apk
           if-no-files-found: error
+
+      - name: Publish update
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          export CODE=$((GITHUB_RUN_NUMBER + 1))
+          python3 - <<'PY'
+          import hashlib, json, os
+          code = int(os.environ["CODE"])
+          repo = os.environ["GITHUB_REPOSITORY"]
+          data = {
+              "versionCode": code,
+              "apkUrl": f"https://github.com/{repo}/releases/download/v{code}/BOOYAH-ARENA.apk",
+              "sha256": hashlib.sha256(open("BOOYAH-ARENA.apk", "rb").read()).hexdigest(),
+              "notes": os.environ["NOTES"],
+          }
+          with open("version.json", "w") as f:
+              json.dump(data, f)
+          PY
+          gh release create "v$CODE" BOOYAH-ARENA.apk version.json --target "$GITHUB_SHA" --title "v$CODE" --notes "$NOTES" --latest
